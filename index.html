@@ -93,6 +93,33 @@ aside h3{color:var(--acc)}
 .mine{margin-top:20px}
 .mine ul{padding:0;margin:0}
 .mine li{list-style:none;background:var(--surf);border-radius:12px;box-shadow:var(--sh);padding:12px 14px;margin-bottom:10px}
+
+/* informe semanal */
+.inf{background:var(--surf);border:1px solid var(--line);border-radius:16px;box-shadow:var(--sh);overflow:hidden;max-width:1000px}
+.inf-hd{background:#0058a9;color:#fff;padding:22px 26px 54px;position:relative}
+.inf-hd small{display:block;font-size:13px;opacity:.9}
+.inf-hd h2{color:#fff;font-size:clamp(20px,2.6vw,30px);line-height:1.15;margin:12px 0 0;max-width:80%}
+.inf-hd img{position:absolute;right:22px;top:18px;height:40px;background:#fff;border-radius:10px;padding:6px 10px}
+.inf-bd{padding:0 26px 22px}
+.inf-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:-36px;position:relative}
+.inf-k div{background:var(--surf);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:var(--sh)}
+.inf-k b{display:block;font-size:34px;line-height:1;font-weight:400;color:var(--blue)}.inf-k .g b{color:var(--ok)}.inf-k .r b{color:var(--bad)}
+.inf-k span{display:block;margin-top:6px;font-weight:700;font-size:12px}
+.inf-n{color:var(--mute);font-size:12px;margin:8px 0 0}
+.inf-s{margin-top:22px}.inf-s>small{display:block;color:var(--mute);font-size:12px}.inf-s>h3{font-size:17px;margin:2px 0 10px}
+.inf-r{background:var(--soft);border-left:4px solid #fcc62a;border-radius:10px;padding:14px 18px;white-space:pre-line}
+.inf-c{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px}
+.inf-c>div{background:var(--soft);border-radius:10px;padding:12px 14px}.inf-c b{display:block}.inf-c p{margin:4px 0 0;font-size:13px}.inf-c em{display:block;font-style:normal;color:var(--mute);font-size:12px;margin-top:6px}
+.inf-t{width:100%;border-collapse:collapse}.inf-t td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}.inf-t td:first-child{font-weight:700;width:30%}.inf-t td:last-child{white-space:nowrap;color:var(--mute);width:1%}
+.sem{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:1px}.sem-verde{background:var(--ok)}.sem-amarillo{background:#e0a800}.sem-rojo{background:var(--bad)}
+.inf-x{list-style:none;padding:0;margin:0;display:grid;gap:8px}.inf-x li{background:var(--soft);border-radius:10px;padding:10px 14px}
+.inf-f{border-top:1px solid var(--line);margin-top:22px;padding-top:12px;color:var(--mute);font-size:12px}
+.badge{display:inline-block;border-radius:999px;padding:2px 10px;font-size:11px;font-weight:800;background:#fcc62a;color:#111;vertical-align:2px;margin-left:6px}.badge.pub{background:var(--ok);color:#fff}
+.ied{max-width:1000px;margin-bottom:20px}.ied h3{margin:18px 0 8px}
+.irow{display:flex;flex-wrap:wrap;gap:8px;align-items:end;background:var(--soft);border-radius:10px;padding:10px;margin-bottom:8px}
+.irow label{flex:1 1 160px}.irow label:has(select){flex:0 1 120px}.irow button{min-height:38px;padding:6px 12px}
+.ikn{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+button.mini{min-height:36px;padding:6px 14px;font-size:13px}
 /* board */
 .bar{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin-bottom:18px}
 .bar>*{flex:1 1 180px}
@@ -174,6 +201,7 @@ dialog::backdrop{background:rgb(20 26 30/.55)}
   <nav id="nav">
     <a href="#pedido" data-v="pedido">Cargar pedido</a>
     <a href="#tablero" data-v="tablero" id="navTablero">Tablero</a>
+    <a href="#informe" data-v="informe">Informe semanal</a>
     <a href="#listado" data-v="listado" data-sis>Listado</a>
     <a href="#reportes" data-v="reportes" data-sis>Reportes</a>
   </nav>
@@ -270,6 +298,14 @@ dialog::backdrop{background:rgb(20 26 30/.55)}
   <div class="panel"><h3>Movimientos de los últimos 7 días</h3>
   <ul class="feed" id="rFeed"></ul></div>
 </section>
+<section id="v-informe" hidden>
+  <div class="bar" style="align-items:end"><h2 style="flex:1 1 auto;margin:0">Informe semanal</h2>
+    <label style="flex:0 1 320px">Edición<select id="infSel"></select></label>
+    <button id="infNew" class="yel" type="button" hidden>Nuevo informe</button></div>
+  <p class="lead" id="infLead"></p>
+  <div class="panel ied" id="infEd" hidden></div>
+  <div id="infView"></div>
+</section>
 </div></main>
 
 <dialog id="dlg"><div class="dh"><h3 id="dt"></h3><button id="dx" type="button">Cerrar</button></div><div class="db" id="dbody"></div></dialog>
@@ -304,7 +340,8 @@ const ymd=s=>{if(!s)return '';const [y,m,d]=s.split('-');return d?`${d}/${m}/${y
 const days=ms=>Math.max(0,Math.floor(ms/DAY));
 
 let sb=null,admin=false,rol=null,loaded={t:false};
-let rows=[],evs=[],nts=[],saving={};
+let rows=[],evs=[],nts=[],infs=[],saving={};
+let infId=null,infCur=null,infDirty=false;
 const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
 let colMin=[];try{colMin=JSON.parse(LS('ipe-col-min')||'[]')}catch(e){}
 const yo=()=>($('#yo').value||'').trim()||'Sin nombre';
@@ -340,7 +377,7 @@ const nm=u=>u==='planilla'?'Importado de la planilla':(u||'Sin nombre');
 let view='';
 function setView(){
   let v=(location.hash||'').slice(1);
-  const ok=admin?['pedido','tablero','listado','reportes']:['pedido','tablero'];
+  const ok=admin?['pedido','tablero','informe','listado','reportes']:['pedido','tablero','informe'];
   if(!ok.includes(v))v=admin?'tablero':'pedido';
   view=v;
   for(const s of document.querySelectorAll('main section'))s.hidden=s.id!=='v-'+v;
@@ -355,6 +392,7 @@ function render(){
   if(view==='listado')renderList(list);
   if(view==='reportes')renderReports(list);
   if(view==='pedido')renderMine(list);
+  if(view==='informe')renderInforme(list);
   if(dlgId&&$('#dlg').open&&!dlgDirty)openTicket(dlgId,true);
 }
 function cardHTML(t){
@@ -590,6 +628,99 @@ $('#theme').addEventListener('click',()=>{const t=curTheme()==='dark'?'light':'d
 
 // ---------- boot
 setView();
+
+// ---------- informe semanal
+// Externo: solo ve informes publicados. Sistemas: crea borradores prellenados con el tablero, los edita y los publica.
+const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const pd=s=>{const [y,m,d]=s.split('-').map(Number);return {y,m,d}};
+function semanaTxt(a,b){if(!a||!b)return '';const x=pd(a),y=pd(b);
+  if(x.y!==y.y)return `Semana del ${x.d} de ${MES[x.m-1]} de ${x.y} al ${y.d} de ${MES[y.m-1]} de ${y.y}`;
+  if(x.m!==y.m)return `Semana del ${x.d} de ${MES[x.m-1]} al ${y.d} de ${MES[y.m-1]} de ${y.y}`;
+  return `Semana del ${x.d} al ${y.d} de ${MES[y.m-1]} de ${y.y}`}
+const isoD=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const KN=[['terminados','Terminados','g'],['por_cerrar','Por cerrar',''],['en_curso','En curso',''],['frenados','Frenados','r'],['sin_arrancar','Sin arrancar',''],['abiertos','Pedidos abiertos',''],['nuevos','Nuevos esta semana','']];
+function numerosDe(list,desde){
+  const c=k=>list.filter(t=>t.estado===k).length,d0=Date.parse(desde+'T00:00:00');
+  return {terminados:c('produccion'),por_cerrar:c('qa'),en_curso:c('desarrollo')+c('priorizado'),frenados:c('info'),sin_arrancar:c('nuevo')+c('analisis'),abiertos:list.filter(isOpen).length,nuevos:list.filter(t=>t.ts>=d0).length};
+}
+function borradorDesde(list){
+  const now=new Date(),dw=(now.getDay()+6)%7,lun=new Date(now.getFullYear(),now.getMonth(),now.getDate()-dw),vie=new Date(lun.getFullYear(),lun.getMonth(),lun.getDate()+4);
+  const desde=isoD(lun),hasta=isoD(vie),d0=lun.getTime(),hoy=isoD(now);
+  const n=numerosDe(list,desde);
+  const prod=list.filter(t=>t.hist.some(h=>h.a==='produccion'&&h.t>=d0));
+  const open=list.filter(isOpen).slice().sort(byOrden);
+  const trab=open.filter(t=>['desarrollo','qa','priorizado'].includes(t.estado)).slice(0,8).map(t=>{
+    const venc=t.compromiso&&t.compromiso<hoy;
+    return {tema:t.titulo,como:t.proximo||EN[t.estado],fecha:t.compromiso?ymd(t.compromiso)+(venc?' · vencido':''):'A definir',semaforo:venc?'rojo':(t.compromiso?'verde':'amarillo')}});
+  const nec=open.filter(t=>t.estado==='info'||/depende de|espera/i.test(t.bloqueo||'')).slice(0,5).map(t=>({tema:t.titulo,texto:t.proximo||t.bloqueo||''}));
+  return {edicion:Math.max(0,...infs.map(i=>i.edicion||0))+1,desde,hasta,titulo:'',
+    resumen:`De los ${n.abiertos} pedidos abiertos, ${n.por_cerrar} ${n.por_cerrar===1?'está':'están'} por cerrarse y ${n.en_curso} en curso. Esta semana ${n.nuevos===1?'entró 1 pedido nuevo':`entraron ${n.nuevos} pedidos nuevos`} y ${prod.length} ${prod.length===1?'pasó':'pasaron'} a producción.`,
+    numeros:n,novedades:prod.map(t=>({nombre:t.titulo,que:'',beneficio:'',para:t.area,accion:'Nada.'})),trabajando:trab,necesitamos:nec,estado:'borrador'};
+}
+function infHTML(i){
+  const n=i.numeros||{},k=KN.filter(x=>n[x[0]]!=null&&n[x[0]]!=='');
+  const nov=(i.novedades||[]).filter(x=>x.nombre),tr=(i.trabajando||[]).filter(x=>x.tema),ne=(i.necesitamos||[]).filter(x=>x.tema||x.texto);
+  return `<article class="inf"><div class="inf-hd"><small>Informe semanal de Sistemas · ${esc(semanaTxt(i.desde,i.hasta))} · Edición N.º ${esc(i.edicion)}</small>
+   <img src="logo-color.png" alt="Integral Pack"><h2>${esc(i.titulo||'Informe semanal de Sistemas')}</h2></div><div class="inf-bd">
+   ${k.length?`<div class="inf-k">${k.map(x=>`<div class="${x[2]}"><b>${esc(n[x[0]])}</b><span>${x[1]}</span></div>`).join('')}</div>`:'<div style="height:24px"></div>'}
+   ${n.nota?`<p class="inf-n">${esc(n.nota)}</p>`:''}
+   ${i.resumen?`<div class="inf-s"><small>Resumen de la semana</small><h3>Qué pasó</h3><div class="inf-r">${esc(i.resumen)}</div></div>`:''}
+   ${nov.length?`<div class="inf-s"><small>Ya se puede usar</small><h3>Novedades disponibles</h3><div class="inf-c">${nov.map(x=>`<div><b>${esc(x.nombre)}</b>${x.que?`<p>${esc(x.que)}</p>`:''}${x.beneficio?`<p>${esc(x.beneficio)}</p>`:''}${x.para?`<em>Para: ${esc(x.para)}</em>`:''}${x.accion?`<em>Qué tienen que hacer: ${esc(x.accion)}</em>`:''}</div>`).join('')}</div></div>`:''}
+   ${tr.length?`<div class="inf-s"><small>En curso</small><h3>En qué estamos trabajando</h3><table class="inf-t"><tbody>${tr.map(x=>`<tr><td><span class="sem sem-${esc(x.semaforo||'verde')}"></span>${esc(x.tema)}</td><td>${esc(x.como)}</td><td>${esc(x.fecha)}</td></tr>`).join('')}</tbody></table></div>`:''}
+   ${ne.length?`<div class="inf-s"><small>Lo que depende de otras áreas</small><h3>Necesitamos de ustedes</h3><ul class="inf-x">${ne.map(x=>`<li><b>${esc(x.tema)}</b>${x.tema&&x.texto?': ':''}${esc(x.texto)}</li>`).join('')}</ul></div>`:''}
+   <div class="inf-f">Área de Sistemas · Uso interno · ${i.estado==='publicado'&&i.publicado_at?'Publicado el '+fd(Date.parse(i.publicado_at)):'Borrador, sin publicar'}</div></div></article>`;
+}
+const RF={novedades:[['nombre','Novedad (nombre simple)'],['que','Qué es'],['beneficio','Para qué sirve'],['para','Para quién'],['accion','Qué tienen que hacer']],
+  trabajando:[['tema','Tema'],['como','Cómo viene'],['fecha','Fecha'],['semaforo','Semáforo']],necesitamos:[['tema','Tema'],['texto','Qué necesitamos']]};
+function rowsHTML(sec){return (infCur[sec]||[]).map((r,ix)=>`<div class="irow">${RF[sec].map(([k,l])=>k==='semaforo'?`<label>${l}<select data-r="${sec}" data-i="${ix}" data-k="${k}">${['verde','amarillo','rojo'].map(o=>`<option ${r[k]===o?'selected':''}>${o}</option>`).join('')}</select></label>`:`<label>${l}<input data-r="${sec}" data-i="${ix}" data-k="${k}" value="${esc(r[k]||'')}"></label>`).join('')}<button type="button" class="sec mini" data-del="${sec}" data-i="${ix}">Quitar</button></div>`).join('')+`<button type="button" class="sec mini" data-add="${sec}">+ Agregar</button>`}
+function edHTML(){const i=infCur,n=i.numeros||{};
+  return `<div class="bar" style="margin:0"><h3 style="flex:1 1 auto;margin:0">${i.id?'Editar':'Nuevo'} informe ${i.estado==='publicado'?'<span class="badge pub">Publicado</span>':'<span class="badge">Borrador</span>'}</h3><button type="button" class="sec mini" id="infRefill">Recalcular números desde el tablero</button></div>
+  <div class="grid" style="margin-top:12px"><label>Desde<input type="date" data-f="desde" value="${esc(i.desde)}"></label><label>Hasta<input type="date" data-f="hasta" value="${esc(i.hasta)}"></label><label>Edición N.º<input type="number" min="1" data-f="edicion" value="${esc(i.edicion)}"></label>
+  <label class="full">Título del informe<small>La noticia principal de la semana, en una frase.</small><input data-f="titulo" value="${esc(i.titulo||'')}"></label>
+  <label class="full">Resumen de la semana<small>2 o 3 líneas: qué se terminó, qué avanzó y qué está frenado.</small><textarea data-f="resumen" style="min-height:80px">${esc(i.resumen||'')}</textarea></label></div>
+  <h3>Números clave</h3><div class="ikn">${KN.map(([k,l])=>`<label>${l}<input type="number" min="0" data-n="${k}" value="${n[k]??''}"></label>`).join('')}</div>
+  <label style="margin-top:8px">Nota debajo de los números<input data-n="nota" value="${esc(n.nota||'')}"></label>
+  <h3>Novedades disponibles <small style="font-weight:400;color:var(--mute)">(solo lo que ya se puede usar)</small></h3><div data-sec="novedades">${rowsHTML('novedades')}</div>
+  <h3>En qué estamos trabajando</h3><div data-sec="trabajando">${rowsHTML('trabajando')}</div>
+  <h3>Necesitamos de ustedes</h3><div data-sec="necesitamos">${rowsHTML('necesitamos')}</div>
+  <div class="bar" style="margin:16px 0 0"><button type="button" id="infSave">Guardar ${i.estado==='publicado'?'cambios':'borrador'}</button>${i.estado==='publicado'?'<button type="button" class="sec" id="infUnpub">Pasar a borrador</button>':'<button type="button" class="yel" id="infPub">Publicar</button>'}<span id="infMsg" role="status"></span></div>
+  <p class="note">Sin guardar, los cambios se ven solo en la vista previa de abajo.</p>`}
+function renderInforme(list){
+  const vis=admin?infs:infs.filter(i=>i.estado==='publicado');
+  if(infId!=='nuevo'&&!vis.some(i=>i.id===infId))infId=vis[0]?.id||null;
+  const sel=$('#infSel');sel.innerHTML=(infId==='nuevo'?'<option value="nuevo">Nuevo informe (sin guardar)</option>':'')+vis.map(i=>`<option value="${esc(i.id)}">N.º ${esc(i.edicion)} · ${esc(ymd(i.desde))} al ${esc(ymd(i.hasta))}${i.estado==='borrador'?' · borrador':''}</option>`).join('')||'<option value="">Todavía no hay informes</option>';sel.value=infId||'';
+  $('#infNew').hidden=!admin;
+  $('#infLead').textContent=admin?'Armá el informe con los datos del tablero, revisalo y publicalo. Las otras áreas solo ven los informes publicados.':'El resumen semanal del área de Sistemas.';
+  if(admin&&infId&&!infDirty){infCur=infId==='nuevo'?infCur:JSON.parse(JSON.stringify(vis.find(i=>i.id===infId)));$('#infEd').innerHTML=edHTML()}
+  $('#infEd').hidden=!(admin&&infId);
+  const show=admin?infCur:vis.find(i=>i.id===infId);
+  $('#infView').innerHTML=show&&infId?(admin?'<h3>Vista previa</h3>':'')+infHTML(show):'<p class="note">Todavía no hay informes publicados.</p>';
+}
+const infPrev=()=>{$('#infView').innerHTML='<h3>Vista previa</h3>'+infHTML(infCur)};
+$('#infSel').addEventListener('change',e=>{if(infDirty&&!confirmLeave())return(e.target.value=infId);infId=e.target.value||null;infDirty=false;render()});
+function confirmLeave(){return window.confirm('Hay cambios sin guardar en el informe. ¿Descartarlos?')}
+$('#infNew').addEventListener('click',()=>{if(infDirty&&!confirmLeave())return;infCur=borradorDesde(all());infId='nuevo';infDirty=true;$('#infEd').innerHTML=edHTML();render()});
+$('#infEd').addEventListener('input',e=>{const el=e.target;if(!infCur)return;infDirty=true;
+  if(el.dataset.f)infCur[el.dataset.f]=el.dataset.f==='edicion'?parseInt(el.value,10)||'':el.value;
+  else if(el.dataset.n){infCur.numeros={...(infCur.numeros||{})};infCur.numeros[el.dataset.n]=el.dataset.n==='nota'?el.value:(el.value===''?null:parseInt(el.value,10))}
+  else if(el.dataset.r){infCur[el.dataset.r][+el.dataset.i][el.dataset.k]=el.value}
+  infPrev()});
+$('#infEd').addEventListener('change',e=>{if(e.target.matches('select[data-r]'))$('#infEd').dispatchEvent(new Event('input'))});
+$('#infEd').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||!infCur)return;
+  if(b.dataset.add){infCur[b.dataset.add]=[...(infCur[b.dataset.add]||[]),{}];infDirty=true;b.closest('[data-sec]').innerHTML=rowsHTML(b.dataset.add);infPrev();return}
+  if(b.dataset.del){infCur[b.dataset.del].splice(+b.dataset.i,1);infDirty=true;b.closest('[data-sec]').innerHTML=rowsHTML(b.dataset.del);infPrev();return}
+  if(b.id==='infRefill'){infCur.numeros={...numerosDe(all(),infCur.desde),nota:(infCur.numeros||{}).nota||''};infDirty=true;$('#infEd').innerHTML=edHTML();infPrev();return}
+  if(['infSave','infPub','infUnpub'].includes(b.id)){
+    if(!infCur.desde||!infCur.hasta||!infCur.edicion){$('#infMsg').textContent='Completá las fechas y el número de edición.';return}
+    const rec={edicion:infCur.edicion,desde:infCur.desde,hasta:infCur.hasta,titulo:infCur.titulo||null,resumen:infCur.resumen||null,numeros:infCur.numeros||{},novedades:infCur.novedades||[],trabajando:infCur.trabajando||[],necesitamos:infCur.necesitamos||[],ultimo_autor:yo()};
+    if(b.id==='infPub'){rec.estado='publicado';rec.publicado_at=new Date().toISOString()}
+    if(b.id==='infUnpub'){rec.estado='borrador';rec.publicado_at=null}
+    $('#infMsg').textContent='Guardando…';
+    const r=infCur.id?await sb.from('informes').update(rec).eq('id',infCur.id).select().single():await sb.from('informes').insert(rec).select().single();
+    if(r.error){$('#infMsg').textContent='No se pudo guardar: '+r.error.message;return}
+    infId=r.data.id;infDirty=false;await reload();
+    $('#infMsg').textContent=b.id==='infPub'?'Publicado: ya lo ven las otras áreas.':b.id==='infUnpub'?'Volvió a borrador: las otras áreas ya no lo ven.':'Guardado';
+  }});
 // ---------- roles
 // Etapa 1: el rol se elige en pantalla y queda guardado en este navegador.
 // Etapa 2: getRol() va a leer el rol del usuario logueado (Supabase Auth) y la pantalla de selección desaparece.
@@ -613,7 +744,9 @@ async function reload(){
   const [a,b,c]=await Promise.all([sb.from('tickets').select('*'),sb.from('ticket_eventos').select('*').order('created_at'),sb.from('ticket_notas').select('*').order('created_at')]);
   const err=a.error||b.error||c.error;
   if(err){status.hidden=false;status.className='msg err';status.textContent='No se pudieron leer los tickets: '+err.message;return}
-  rows=a.data;evs=b.data;nts=c.data;loaded.t=true;status.hidden=true;render();
+  rows=a.data;evs=b.data;nts=c.data;loaded.t=true;status.hidden=true;
+  const ri=await sb.from('informes').select('*').order('desde',{ascending:false});infs=ri.error?[]:ri.data;
+  render();
 }
 (async()=>{
   const cfg=window.TICKETERA_CONFIG||{};
