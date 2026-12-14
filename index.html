@@ -96,7 +96,11 @@ aside h3{color:var(--acc)}
 .bar{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin-bottom:18px}
 .bar>*{flex:1 1 180px}
 .bar>button{flex:0 0 auto}
-.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(264px,1fr);gap:14px;overflow-x:auto;padding-bottom:14px}
+.board{display:grid;grid-auto-flow:column;gap:12px;overflow-x:auto;padding-bottom:14px}
+.col.min{padding:10px 4px;align-items:center;cursor:pointer}.col.min>:not(header){display:none}
+.col.min header{padding:0}.col.min header b{flex-direction:column;align-items:center;font-size:14px;gap:10px}.col.min header>span{display:none}.col.min .nm{writing-mode:vertical-rl;transform:rotate(180deg);flex:none;white-space:nowrap}.col.min .colt{order:-1}
+.colt{background:none;border:0;padding:0 2px;color:var(--mute);font-size:16px;line-height:1;cursor:pointer;margin-left:auto}.col.min .colt{margin:0}
+.col header b .nm{flex:1;min-width:0}
 .col{background:var(--soft);border-radius:14px;padding:10px;min-height:340px;display:flex;flex-direction:column;gap:10px;border-top:5px solid var(--cc,var(--b))}
 .col.over{outline:3px dashed var(--acc);outline-offset:2px}
 .col header{padding:4px 4px 4px}
@@ -224,7 +228,7 @@ dialog::backdrop{background:rgb(20 26 30/.55)}
 
 <section id="v-tablero" hidden>
   <h2>Tablero de Sistemas</h2>
-  <p class="ro-note" id="roNote" hidden>Vista de consulta: podés ver en qué etapa está cada pedido y abrirlo para ver el detalle.</p>
+  <p class="ro-note" id="roNote" hidden>Vista de consulta: el estado y las fechas clave de cada pedido. Tocá una fila para ver el detalle.</p>
   <p class="lead" id="sisLead">Arrastrá las tarjetas entre etapas o abrí una para cambiar estado, prioridad y responsable. Cada cambio queda registrado con fecha y autor.</p>
   <div class="bar">
     <label id="yoL">Tu nombre<small>Queda registrado en el historial</small><input id="yo" autocomplete="name"></label>
@@ -234,6 +238,8 @@ dialog::backdrop{background:rgb(20 26 30/.55)}
     <label class="inline" style="flex:0 0 auto;padding-bottom:10px"><input type="checkbox" id="bd">Ver descartados</label>
   </div>
   <div class="board" id="board"></div>
+  <div id="pub" hidden><div class="tablewrap"><table class="stack"><thead><tr><th>Código</th><th>Pedido</th><th>Área</th><th>Estado</th><th>Fecha de pedido</th><th>Fecha de inicio</th><th>Duración</th><th>Pase a QA</th></tr></thead><tbody id="pt"></tbody></table></div>
+  <p class="note" id="pnote"></p></div>
 </section>
 
 <section id="v-listado" hidden>
@@ -299,6 +305,7 @@ const days=ms=>Math.max(0,Math.floor(ms/DAY));
 let sb=null,admin=false,rol=null,loaded={t:false};
 let rows=[],evs=[],nts=[],saving={};
 const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
+let colMin=[];try{colMin=JSON.parse(LS('ipe-col-min')||'[]')}catch(e){}
 const yo=()=>($('#yo').value||'').trim()||'Sin nombre';
 let misIds=[];try{misIds=JSON.parse(LS('ipe-mis-pedidos')||'[]')}catch(e){}
 const status=$('#status');
@@ -359,9 +366,22 @@ function renderBoard(list){
   const resp=[...new Set(list.map(t=>t.responsable).filter(Boolean))].sort();
   const cur=$('#br').value;$('#br').innerHTML=opts(resp,'Todos');$('#br').value=cur;
   const f=list.filter(t=>(!a||t.area===a)&&(!r||t.responsable===r)&&(!q||(t.titulo+' '+t.codigo+' '+t.area+' '+(t.descripcion||'')).toLowerCase().includes(q)));
-  $('#board').innerHTML=ESTADOS.filter(e=>showD||e.k!=='descartado').map(e=>{
+  $('#board').hidden=!admin;$('#pub').hidden=admin;$('#br').closest('label').hidden=!admin;$('#bd').closest('label').hidden=!admin;
+  if(!admin)return renderPub(f);
+  const es=ESTADOS.filter(e=>showD||e.k!=='descartado');
+  $('#board').style.gridTemplateColumns=es.map(e=>colMin.includes(e.k)?'44px':'minmax(190px,1fr)').join(' ');
+  $('#board').innerHTML=es.map(e=>{
     const cs=f.filter(t=>t.estado===e.k).sort((x,y)=>(PO[x.prio]??9)-(PO[y.prio]??9)||x.ts-y.ts);
-    return `<div class="col" data-k="${e.k}" style="--cc:${CC[e.k]}"><header><b>${e.n}<span class="cnt">${cs.length}</span></b><span>${e.d}</span></header>${cs.map(cardHTML).join('')}</div>`}).join('');
+    const mn=colMin.includes(e.k);
+    return `<div class="col${mn?' min':''}" data-k="${e.k}" style="--cc:${CC[e.k]}" ${mn?`title="${e.n}: tocá para expandir"`:''}><header><b><span class="nm">${e.n}</span><span class="cnt">${cs.length}</span><button type="button" class="colt" data-col="${e.k}" aria-label="${mn?'Expandir':'Achicar'} columna ${e.n}">${mn?'›':'‹'}</button></b><span>${e.d}</span></header>${cs.map(cardHTML).join('')}</div>`}).join('');
+}
+// Vista pública: listado con fechas clave. Inicio = primera vez que pasó a "En desarrollo"; pase a QA = primera vez que pasó a QA.
+const firstTo=(t,k)=>(t.hist.find(h=>h.a===k)||{}).t;
+function renderPub(f){
+  f=f.filter(t=>t.estado!=='descartado').sort((x,y)=>(isOpen(y)-isOpen(x))||y.ts-x.ts);
+  $('#pt').innerHTML=f.map(t=>{const ini=firstTo(t,'desarrollo'),qa=firstTo(t,'qa');const du=ini?days((qa||Date.now())-ini):null;
+    return `<tr data-id="${esc(t.id)}"><td class="code">${esc(t.codigo)}</td><td><b>${esc(t.titulo)}</b></td><td>${esc(t.area)}</td><td>${esc(EN[t.estado])}</td><td>${fd(t.ts)}</td><td>${fd(ini)}</td><td>${du===null?'':du+(du===1?' día':' días')+(qa?'':' (en curso)')}</td><td>${fd(qa)}</td></tr>`}).join('')||'<tr><td colspan="8">No hay pedidos con estos filtros.</td></tr>';
+  $('#pnote').textContent=`${f.length} pedidos. Duración: desde el inicio del desarrollo hasta el pase a QA (o hasta hoy si sigue en curso). Actualizado en vivo.`;
 }
 function renderList(list){
   const q=$('#lq').value.toLowerCase(),a=$('#la').value,e=$('#le').value;
@@ -498,7 +518,8 @@ async function move(id,k){
 }
 // board interactions
 const board=$('#board');
-board.addEventListener('click',e=>{const c=e.target.closest('.card');if(c)openTicket(c.dataset.id)});
+board.addEventListener('click',e=>{const tg=e.target.closest('.colt')||(e.target.closest('.col.min')&&e.target.closest('.col.min').querySelector('.colt'));if(tg){const k=tg.dataset.col;colMin=colMin.includes(k)?colMin.filter(x=>x!==k):[...colMin,k];LS('ipe-col-min',JSON.stringify(colMin));render();return}const c=e.target.closest('.card');if(c)openTicket(c.dataset.id)});
+$('#pt').addEventListener('click',e=>{const r=e.target.closest('tr[data-id]');if(r)openTicket(r.dataset.id)});
 board.addEventListener('dragstart',e=>{const c=e.target.closest('.card');if(c)e.dataTransfer.setData('text/plain',c.dataset.id)});
 board.addEventListener('dragover',e=>{const c=e.target.closest('.col');if(c&&admin){e.preventDefault();c.classList.add('over')}});
 board.addEventListener('dragleave',e=>{const c=e.target.closest('.col');if(c&&!c.contains(e.relatedTarget))c.classList.remove('over')});
