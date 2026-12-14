@@ -721,6 +721,12 @@ $('#infEd').addEventListener('click',async e=>{const b=e.target.closest('button'
     infId=r.data.id;infDirty=false;await reload();
     $('#infMsg').textContent=b.id==='infPub'?'Publicado: ya lo ven las otras áreas.':b.id==='infUnpub'?'Volvió a borrador: las otras áreas ya no lo ven.':'Guardado';
   }});
+// Rol externo: todo "QA" se muestra como "ambiente de prueba" (también en textos cargados por Sistemas).
+const QA_RE=/\bQA\b/g;
+function deQA(root){if(rol!=='externo'||!root)return;
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode())if(QA_RE.test(n.nodeValue)){QA_RE.lastIndex=0;n.nodeValue=n.nodeValue.replace(QA_RE,'ambiente de prueba')}QA_RE.lastIndex=0;
+  if(root.querySelectorAll)for(const el of root.querySelectorAll('[placeholder],[title],[aria-label]'))for(const at of ['placeholder','title','aria-label']){const v=el.getAttribute(at);if(v&&/\bQA\b/.test(v))el.setAttribute(at,v.replace(QA_RE,'ambiente de prueba'))}}
+new MutationObserver(ms=>{if(rol!=='externo')return;for(const m of ms){if(m.type==='characterData')deQA(m.target.parentNode);else for(const x of m.addedNodes)deQA(x.nodeType===3?x.parentNode:x)}}).observe(document.body,{childList:true,subtree:true,characterData:true});
 // ---------- roles
 // Etapa 1: el rol se elige en pantalla y queda guardado en este navegador.
 // Etapa 2: getRol() va a leer el rol del usuario logueado (Supabase Auth) y la pantalla de selección desaparece.
@@ -735,9 +741,10 @@ function applyRol(r){
   $('#navTablero').textContent=admin?'Tablero Sistemas':'Tablero';
   $('#yoL').hidden=!admin;$('#roNote').hidden=admin;$('#sisLead').hidden=!admin;
   if(r)setView();
+  deQA(document.body);
 }
 for(const b of document.querySelectorAll('.rcard'))b.addEventListener('click',()=>{LS('ipe-rol',b.dataset.rol);location.hash='';applyRol(b.dataset.rol)});
-$('#rolBtn').addEventListener('click',()=>{if(ROL_FIJO)return;try{localStorage.removeItem('ipe-rol')}catch(e){}if($('#dlg').open)$('#dlg').close();applyRol(null)});
+$('#rolBtn').addEventListener('click',()=>{if(ROL_FIJO)return;try{localStorage.removeItem('ipe-rol')}catch(e){}if(rol==='externo'){location.hash='';location.reload();return}if($('#dlg').open)$('#dlg').close();applyRol(null)});
 applyRol(getRol());
 let rlT=null;
 async function reload(){
