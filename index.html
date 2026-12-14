@@ -116,6 +116,7 @@ aside h3{color:var(--acc)}
 .area{font-weight:700;color:var(--ink)}
 .blk{display:block;color:var(--bad);font-size:13px;margin-top:8px;line-height:1.3;background:light-dark(#fdecea,#3a1f1e);border-radius:8px;padding:5px 8px}
 .code{font-size:13px;font-weight:800;color:var(--blue)}
+td.ord{font-weight:800;text-align:center}
 .foot{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
 /* table */
 .tablewrap{background:var(--surf);border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh);overflow:hidden}
@@ -238,7 +239,7 @@ dialog::backdrop{background:rgb(20 26 30/.55)}
     <label class="inline" style="flex:0 0 auto;padding-bottom:10px"><input type="checkbox" id="bd">Ver descartados</label>
   </div>
   <div class="board" id="board"></div>
-  <div id="pub" hidden><div class="tablewrap"><table class="stack"><thead><tr><th>Código</th><th>Pedido</th><th>Área</th><th>Estado</th><th>Fecha de pedido</th><th>Fecha de inicio</th><th>Duración</th><th>Pase a QA</th></tr></thead><tbody id="pt"></tbody></table></div>
+  <div id="pub" hidden><div class="tablewrap"><table class="stack"><thead><tr><th>Código</th><th>Orden de prioridad</th><th>Pedido</th><th>Área</th><th>Estado</th><th>Fecha de pedido</th><th>Fecha de inicio</th><th>Duración</th><th>Pase a QA</th></tr></thead><tbody id="pt"></tbody></table></div>
   <p class="note" id="pnote"></p></div>
 </section>
 
@@ -250,7 +251,7 @@ dialog::backdrop{background:rgb(20 26 30/.55)}
     <label>Área<select id="la"></select></label>
     <label>Estado<select id="le"></select></label>
   </div>
-  <div class="tablewrap"><table class="stack"><thead><tr><th>Código</th><th>Pedido</th><th>Área</th><th>Estado</th><th>Prioridad</th><th>Responsable</th><th>Compromiso</th><th>Días abierto</th><th>Próximo paso</th></tr></thead><tbody id="lt"></tbody></table></div>
+  <div class="tablewrap"><table class="stack"><thead><tr><th>Código</th><th>Orden de prioridad</th><th>Pedido</th><th>Área</th><th>Estado</th><th>Prioridad</th><th>Responsable</th><th>Compromiso</th><th>Días abierto</th><th>Próximo paso</th></tr></thead><tbody id="lt"></tbody></table></div>
   <p class="note" id="lnote"></p>
 </section>
 
@@ -322,7 +323,7 @@ function all(){
   const E={},N={};
   for(const e of evs)(E[e.ticket_id]??=[]).push({t:Date.parse(e.created_at),de:e.de||undefined,a:e.a,u:e.autor_nombre||''});
   for(const n of nts)(N[n.ticket_id]??=[]).push({t:Date.parse(n.created_at),u:n.autor_nombre||'',x:n.texto,tipo:n.tipo});
-  const out=rows.map(r=>({id:r.id,codigo:r.codigo,src:r.origen,ts:Date.parse(r.created_at),area:r.area,nombre:r.solicitante_nombre,titulo:r.titulo,tipo:r.tipo,sistema:r.sistema,descripcion:r.descripcion,objetivo:r.objetivo,urgencia:r.urgencia,fecha:r.fecha_necesaria,links:r.links,prueba:r.prueba,aprueba:r.aprueba,estado:r.estado,prioridad:r.prioridad,responsable:r.responsable,horas:r.horas,compromiso:r.compromiso,avisado:r.avisado,bloqueo:r.bloqueo,proximo:r.proximo,msj:r.mensaje_solicitante,
+  const out=rows.map(r=>({id:r.id,codigo:r.codigo,src:r.origen,ts:Date.parse(r.created_at),area:r.area,nombre:r.solicitante_nombre,titulo:r.titulo,tipo:r.tipo,sistema:r.sistema,descripcion:r.descripcion,objetivo:r.objetivo,urgencia:r.urgencia,fecha:r.fecha_necesaria,links:r.links,prueba:r.prueba,aprueba:r.aprueba,estado:r.estado,prioridad:r.prioridad,responsable:r.responsable,orden:r.orden,horas:r.horas,compromiso:r.compromiso,avisado:r.avisado,bloqueo:r.bloqueo,proximo:r.proximo,msj:r.mensaje_solicitante,
     hist:(E[r.id]||[]).sort((a,b)=>a.t-b.t),notas:(N[r.id]||[]).filter(n=>n.tipo==='interna').sort((a,b)=>a.t-b.t),agregados:(N[r.id]||[]).filter(n=>n.tipo==='solicitante').sort((a,b)=>a.t-b.t),mio:misIds.includes(r.id)}));
   for(const t of out){
     t.codigo=t.codigo||'—';
@@ -333,6 +334,7 @@ function all(){
   return out;
 }
 const isOpen=t=>t.estado!=='produccion'&&t.estado!=='descartado';
+const byOrden=(x,y)=>(isOpen(y)-isOpen(x))||((x.orden??1e9)-(y.orden??1e9))||(PO[x.prio]??9)-(PO[y.prio]??9)||x.ts-y.ts;
 const nm=u=>u==='planilla'?'Importado de la planilla':(u||'Sin nombre');
 // ---------- render
 let view='';
@@ -378,16 +380,16 @@ function renderBoard(list){
 // Vista pública: listado con fechas clave. Inicio = primera vez que pasó a "En desarrollo"; pase a QA = primera vez que pasó a QA.
 const firstTo=(t,k)=>(t.hist.find(h=>h.a===k)||{}).t;
 function renderPub(f){
-  f=f.filter(t=>t.estado!=='descartado').sort((x,y)=>(isOpen(y)-isOpen(x))||y.ts-x.ts);
+  f=f.filter(t=>t.estado!=='descartado').sort(byOrden);
   $('#pt').innerHTML=f.map(t=>{const ini=firstTo(t,'desarrollo'),qa=firstTo(t,'qa');const du=ini?days((qa||Date.now())-ini):null;
-    return `<tr data-id="${esc(t.id)}"><td class="code">${esc(t.codigo)}</td><td><b>${esc(t.titulo)}</b></td><td>${esc(t.area)}</td><td>${esc(EN[t.estado])}</td><td>${fd(t.ts)}</td><td>${fd(ini)}</td><td>${du===null?'':du+(du===1?' día':' días')+(qa?'':' (en curso)')}</td><td>${fd(qa)}</td></tr>`}).join('')||'<tr><td colspan="8">No hay pedidos con estos filtros.</td></tr>';
+    return `<tr data-id="${esc(t.id)}"><td class="code">${esc(t.codigo)}</td><td class="ord">${t.orden??''}</td><td><b>${esc(t.titulo)}</b></td><td>${esc(t.area)}</td><td>${esc(EN[t.estado])}</td><td>${fd(t.ts)}</td><td>${fd(ini)}</td><td>${du===null?'':du+(du===1?' día':' días')+(qa?'':' (en curso)')}</td><td>${fd(qa)}</td></tr>`}).join('')||'<tr><td colspan="9">No hay pedidos con estos filtros.</td></tr>';
   $('#pnote').textContent=`${f.length} pedidos. Duración: desde el inicio del desarrollo hasta el pase a QA (o hasta hoy si sigue en curso). Actualizado en vivo.`;
 }
 function renderList(list){
   const q=$('#lq').value.toLowerCase(),a=$('#la').value,e=$('#le').value;
   const f=list.filter(t=>(!a||t.area===a)&&(!e||(e==='abiertos'?isOpen(t):t.estado===e))&&(!q||(t.titulo+' '+t.codigo+' '+(t.descripcion||'')).toLowerCase().includes(q)))
-   .sort((x,y)=>(isOpen(y)-isOpen(x))||(PO[x.prio]??9)-(PO[y.prio]??9)||x.ts-y.ts);
-  $('#lt').innerHTML=f.map(t=>`<tr data-id="${esc(t.id)}"><td class="code">${esc(t.codigo)}</td><td><b>${esc(t.titulo)}</b>${t.bloqueo?`<div class="blk">Frenado: ${esc(t.bloqueo)}</div>`:''}</td><td>${esc(t.area)}</td><td>${esc(EN[t.estado])}</td><td><span class="pill p-${esc(t.prio)}">${esc(t.prio)}</span></td><td>${esc(t.responsable||'')}</td><td>${esc(ymd(t.compromiso))}</td><td>${isOpen(t)?days(Date.now()-t.ts):''}</td><td>${esc(t.proximo||'')}</td></tr>`).join('')||'<tr><td colspan="9">No hay pedidos con estos filtros.</td></tr>';
+   .sort(byOrden);
+  $('#lt').innerHTML=f.map(t=>`<tr data-id="${esc(t.id)}"><td class="code">${esc(t.codigo)}</td><td class="ord">${t.orden??''}</td><td><b>${esc(t.titulo)}</b>${t.bloqueo?`<div class="blk">Frenado: ${esc(t.bloqueo)}</div>`:''}</td><td>${esc(t.area)}</td><td>${esc(EN[t.estado])}</td><td><span class="pill p-${esc(t.prio)}">${esc(t.prio)}</span></td><td>${esc(t.responsable||'')}</td><td>${esc(ymd(t.compromiso))}</td><td>${isOpen(t)?days(Date.now()-t.ts):''}</td><td>${esc(t.proximo||'')}</td></tr>`).join('')||'<tr><td colspan="10">No hay pedidos con estos filtros.</td></tr>';
   $('#lnote').textContent=`${f.length} de ${list.length} pedidos. Actualizado en vivo.`;
 }
 function renderMine(list){
@@ -459,6 +461,7 @@ function openTicket(id,refresh){
     h+=`<h3>Gestión de Sistemas</h3><div class="grid" id="ed">
      <label>Estado<select data-f="estado">${ESTADOS.map(e=>`<option value="${e.k}" ${e.k===t.estado?'selected':''}>${e.n}</option>`).join('')}</select></label>
      <label>Prioridad<select data-f="prioridad">${PRIOS.map(p=>`<option ${p===t.prio?'selected':''}>${p}</option>`).join('')}</select></label>
+     <label>Orden de prioridad<small>1 = lo próximo a atender. Vacío = sin orden.</small><input data-f="orden" type="number" min="1" step="1" inputmode="numeric" value="${t.orden??''}"></label>
      <label>Responsable<input data-f="responsable" list="respL" value="${esc(t.responsable||'')}"></label>
      <label>Horas estimadas<input data-f="horas" inputmode="decimal" value="${esc(t.horas||'')}"></label>
      <label>Fecha compromiso<input type="date" data-f="compromiso" value="${esc(t.compromiso||'')}"></label>
@@ -470,7 +473,7 @@ function openTicket(id,refresh){
      </div><datalist id="respL">${[...new Set(all().map(x=>x.responsable).filter(Boolean))].map(r=>`<option value="${esc(r)}">`).join('')}</datalist>
      <div class="bar" style="margin-top:12px"><button id="dsave" type="button">Guardar cambios</button><span id="dmsg" role="status"></span></div>`;
   }else{
-    h+=`<dl class="kv"><dt>Estado</dt><dd>${esc(EN[t.estado])}</dd><dt>Prioridad</dt><dd>${esc(t.prio)}</dd>${t.responsable?`<dt>Responsable</dt><dd>${esc(t.responsable)}</dd>`:''}${t.compromiso?`<dt>Compromiso</dt><dd>${esc(ymd(t.compromiso))}</dd>`:''}${t.bloqueo?`<dt>Qué lo frena</dt><dd>${esc(t.bloqueo)}</dd>`:''}${t.proximo?`<dt>Próximo paso</dt><dd>${esc(t.proximo)}</dd>`:''}</dl>`;
+    h+=`<dl class="kv"><dt>Estado</dt><dd>${esc(EN[t.estado])}</dd><dt>Prioridad</dt><dd>${esc(t.prio)}</dd>${t.orden?`<dt>Orden de prioridad</dt><dd>${t.orden}</dd>`:''}${t.responsable?`<dt>Responsable</dt><dd>${esc(t.responsable)}</dd>`:''}${t.compromiso?`<dt>Compromiso</dt><dd>${esc(ymd(t.compromiso))}</dd>`:''}${t.bloqueo?`<dt>Qué lo frena</dt><dd>${esc(t.bloqueo)}</dd>`:''}${t.proximo?`<dt>Próximo paso</dt><dd>${esc(t.proximo)}</dd>`:''}</dl>`;
   }
   const notas=admin?(t.notas||[]):[];
   h+=(notas.length?`<h3>Notas internas</h3><ul class="feed">${[...notas].reverse().map(n=>`<li>${esc(n.x)}<br><small>${esc(nm(n.u))} · ${fdt(n.t)}</small></li>`).join('')}</ul>`:'')+
@@ -496,13 +499,13 @@ $('#dbody').addEventListener('click',async e=>{
 });
 
 // ---------- writes
-const COLS={estado:'estado',prioridad:'prioridad',responsable:'responsable',horas:'horas',compromiso:'compromiso',avisado:'avisado',bloqueo:'bloqueo',proximo:'proximo',msj:'mensaje_solicitante'};
+const COLS={estado:'estado',prioridad:'prioridad',orden:'orden',responsable:'responsable',horas:'horas',compromiso:'compromiso',avisado:'avisado',bloqueo:'bloqueo',proximo:'proximo',msj:'mensaje_solicitante'};
 async function save(t,patch,nota){
   if(saving[t.id])await saving[t.id];
   let done;saving[t.id]=new Promise(r=>done=r);
   try{
     const upd={ultimo_autor:yo()};
-    for(const [k,v] of Object.entries(patch))if(COLS[k])upd[COLS[k]]=(k==='compromiso'&&!v)?null:v;
+    for(const [k,v] of Object.entries(patch))if(COLS[k])upd[COLS[k]]=k==='orden'?(parseInt(v,10)>0?parseInt(v,10):null):(k==='compromiso'&&!v)?null:v;
     const {error}=await sb.from('tickets').update(upd).eq('id',t.id);
     if(error)throw error;
     if(nota){const r=await sb.from('ticket_notas').insert({ticket_id:t.id,tipo:'interna',texto:nota,autor_nombre:yo()});if(r.error)throw r.error}
@@ -560,10 +563,10 @@ $('#mine').addEventListener('click',async e=>{
 async function copy(txt){try{await navigator.clipboard.writeText(txt);$('#cpmsg').textContent='Copiado'}catch(e){$('#cpmsg').textContent='No se pudo copiar'}}
 $('#cpWeek').onclick=()=>copy(lastWeekText);
 $('#cpCsv').onclick=()=>{
-  const cols=['codigo','area','titulo','tipo','estado','prio','responsable','horas','compromiso','bloqueo','proximo','nombre','ts','ult'];
+  const cols=['codigo','orden','area','titulo','tipo','estado','prio','responsable','horas','compromiso','bloqueo','proximo','nombre','ts','ult'];
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
   const rows=all().map(t=>cols.map(c=>q(c==='estado'?EN[t.estado]:(c==='ts'||c==='ult')?fd(t[c]):t[c])).join(','));
-  copy(['Código,Área,Título,Tipo,Estado,Prioridad,Responsable,Horas,Compromiso,Qué lo frena,Próximo paso,Solicitante,Cargado,Última novedad',...rows].join('\n'));
+  copy(['Código,Orden de prioridad,Área,Título,Tipo,Estado,Prioridad,Responsable,Horas,Compromiso,Qué lo frena,Próximo paso,Solicitante,Cargado,Última novedad',...rows].join('\n'));
 };
 
 
