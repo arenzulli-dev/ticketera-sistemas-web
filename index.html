@@ -201,8 +201,6 @@ dialog::backdrop{background:rgb(20 26 30/.55)}
       </div></fieldset>
       <fieldset><legend>Qué se necesita</legend><div class="grid">
         <label class="full">Título del pedido <span class="req">*</span><small>Una frase corta, por ejemplo “Agregar campo remitente al Excel de facturación”.</small><input name="titulo" required maxlength="140"></label>
-        <label>Tipo de pedido <span class="req">*</span><select name="tipo" required></select></label>
-        <label>Sistema o módulo<select name="sistema"></select></label>
         <label class="full">Descripción detallada <span class="req">*</span><small>Qué hay que hacer, en qué pantalla o proceso, ejemplos o casos.</small><textarea name="descripcion" required></textarea></label>
         <label class="full">Para qué lo necesitan <span class="req">*</span><small>Qué problema resuelve o qué se gana. Ayuda a priorizar.</small><textarea name="objetivo" required style="min-height:70px"></textarea></label>
         <label>Urgencia sugerida<select name="urgencia"><option>Media</option><option>Baja</option><option>Alta</option><option>Crítica</option></select></label>
@@ -315,8 +313,6 @@ const status=$('#status');
 
 // selects
 document.querySelector('[name=area]').innerHTML=opts(AREAS,'Elegí tu área');
-document.querySelector('[name=tipo]').innerHTML=opts(TIPOS,'Elegí');
-document.querySelector('[name=sistema]').innerHTML=opts(SIST,'—');
 $('#ba').innerHTML=$('#la').innerHTML=opts(AREAS,'Todas');
 $('#le').innerHTML='<option value="">Todos</option><option value="abiertos">Solo abiertos</option>'+ESTADOS.map(e=>`<option value="${e.k}">${e.n}</option>`).join('');
 
@@ -553,7 +549,7 @@ f.addEventListener('submit',async e=>{
   if(!sb){$('#fmsg').textContent='No hay conexión con la base de datos. Probá de nuevo en un momento.';return}
   $('#send').disabled=true;$('#fmsg').textContent='Enviando…';
   try{
-    const {data,error}=await sb.from('tickets').insert({origen:'formulario',area:v.area,solicitante_nombre:v.nombre,titulo:v.titulo,tipo:v.tipo,sistema:v.sistema||null,descripcion:v.descripcion,objetivo:v.objetivo,urgencia:v.urgencia,fecha_necesaria:v.fecha||null,links:v.links||null,prueba:v.prueba,aprueba:v.aprueba,ultimo_autor:v.nombre}).select('id,codigo').single();
+    const {data,error}=await sb.from('tickets').insert({origen:'formulario',area:v.area,solicitante_nombre:v.nombre,titulo:v.titulo,tipo:null,sistema:null,descripcion:v.descripcion,objetivo:v.objetivo,urgencia:v.urgencia,fecha_necesaria:v.fecha||null,links:v.links||null,prueba:v.prueba,aprueba:v.aprueba,ultimo_autor:v.nombre}).select('id,codigo').single();
     if(error)throw error;
     misIds.push(data.id);LS('ipe-mis-pedidos',JSON.stringify(misIds));
     const keep={area:v.area,nombre:v.nombre};f.reset();f.area.value=keep.area;f.nombre.value=keep.nombre;
