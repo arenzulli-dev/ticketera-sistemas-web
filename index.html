@@ -562,17 +562,19 @@ setView();
 // Etapa 1: el rol se elige en pantalla y queda guardado en este navegador.
 // Etapa 2: getRol() va a leer el rol del usuario logueado (Supabase Auth) y la pantalla de selección desaparece.
 const ROLES={sistemas:'Sistemas',externo:'Otras áreas'};
-function getRol(){const r=LS('ipe-rol');return ROLES[r]?r:null}
+// Rol fijo por link: ?rol=externo o ?rol=sistemas entra directo y oculta el botón de cambiar rol.
+const ROL_FIJO=(()=>{const r=new URLSearchParams(location.search).get('rol');return ROLES[r]?r:null})();
+function getRol(){if(ROL_FIJO)return ROL_FIJO;const r=LS('ipe-rol');return ROLES[r]?r:null}
 function applyRol(r){
   rol=r;admin=r==='sistemas';
-  $('#roles').hidden=!!r;$('#rolBtn').hidden=!r;$('#rolName').textContent=ROLES[r]||'';
+  $('#roles').hidden=!!r;$('#rolBtn').hidden=!r||!!ROL_FIJO;$('#rolName').textContent=ROLES[r]||'';
   for(const a of document.querySelectorAll('nav a[data-sis]'))a.hidden=!admin;
   $('#navTablero').textContent=admin?'Tablero Sistemas':'Tablero';
   $('#yoL').hidden=!admin;$('#roNote').hidden=admin;$('#sisLead').hidden=!admin;
   if(r)setView();
 }
 for(const b of document.querySelectorAll('.rcard'))b.addEventListener('click',()=>{LS('ipe-rol',b.dataset.rol);location.hash='';applyRol(b.dataset.rol)});
-$('#rolBtn').addEventListener('click',()=>{try{localStorage.removeItem('ipe-rol')}catch(e){}if($('#dlg').open)$('#dlg').close();applyRol(null)});
+$('#rolBtn').addEventListener('click',()=>{if(ROL_FIJO)return;try{localStorage.removeItem('ipe-rol')}catch(e){}if($('#dlg').open)$('#dlg').close();applyRol(null)});
 applyRol(getRol());
 let rlT=null;
 async function reload(){
