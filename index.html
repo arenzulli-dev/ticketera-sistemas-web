@@ -75,6 +75,8 @@ label small{display:block;font-weight:400;color:var(--mute);font-size:12px;margi
 label>input,label>select,label>textarea{margin-top:6px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
 .full{grid-column:1/-1}
+/* cajas alineadas en cada fila aunque una tenga texto de ayuda */
+.grid>label:not(.inline){display:flex;flex-wrap:wrap;align-content:space-between;column-gap:4px}.grid>label:not(.inline)>:is(input,select,textarea,small){flex:0 0 100%}
 .req{color:var(--bad)}
 /* form */
 .formwrap{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:28px;align-items:start}
