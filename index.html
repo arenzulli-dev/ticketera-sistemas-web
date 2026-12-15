@@ -342,7 +342,7 @@ const ymd=s=>{if(!s)return '';const [y,m,d]=s.split('-');return d?`${d}/${m}/${y
 const days=ms=>Math.max(0,Math.floor(ms/DAY));
 
 let sb=null,admin=false,rol=null,loaded={t:false};
-let rows=[],evs=[],nts=[],infs=[],saving={};
+let rows=[],evs=[],nts=[],infs=[],cbs=[],saving={};
 let infId=null,infCur=null,infDirty=false;
 const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
 let colMin=[];try{colMin=JSON.parse(LS('ipe-col-min')||'[]')}catch(e){}
@@ -357,11 +357,12 @@ $('#le').innerHTML='<option value="">Todos</option><option value="abiertos">Solo
 
 // ---------- data model
 function all(){
-  const E={},N={};
+  const E={},N={},C={};
+  for(const c of cbs)(C[c.ticket_id]??=[]).push({t:Date.parse(c.created_at),campo:c.campo,antes:c.antes,despues:c.despues,u:c.autor_nombre||''});
   for(const e of evs)(E[e.ticket_id]??=[]).push({t:Date.parse(e.created_at),de:e.de||undefined,a:e.a,u:e.autor_nombre||''});
   for(const n of nts)(N[n.ticket_id]??=[]).push({t:Date.parse(n.created_at),u:n.autor_nombre||'',x:n.texto,tipo:n.tipo});
   const out=rows.map(r=>({id:r.id,codigo:r.codigo,src:r.origen,ts:Date.parse(r.created_at),area:r.area,nombre:r.solicitante_nombre,titulo:r.titulo,tipo:r.tipo,sistema:r.sistema,descripcion:r.descripcion,objetivo:r.objetivo,urgencia:r.urgencia,fecha:r.fecha_necesaria,links:r.links,prueba:r.prueba,aprueba:r.aprueba,estado:r.estado,prioridad:r.prioridad,responsable:r.responsable,orden:r.orden,upd:Date.parse(r.updated_at),horas:r.horas,compromiso:r.compromiso,avisado:r.avisado,bloqueo:r.bloqueo,proximo:r.proximo,msj:r.mensaje_solicitante,
-    hist:(E[r.id]||[]).sort((a,b)=>a.t-b.t),notas:(N[r.id]||[]).filter(n=>n.tipo==='interna').sort((a,b)=>a.t-b.t),agregados:(N[r.id]||[]).filter(n=>n.tipo==='solicitante').sort((a,b)=>a.t-b.t),mio:misIds.includes(r.id)}));
+    hist:(E[r.id]||[]).sort((a,b)=>a.t-b.t),notas:(N[r.id]||[]).filter(n=>n.tipo==='interna').sort((a,b)=>a.t-b.t),agregados:(N[r.id]||[]).filter(n=>n.tipo==='solicitante').sort((a,b)=>a.t-b.t),mio:misIds.includes(r.id),cambios:C[r.id]||[]}));
   for(const t of out){
     t.codigo=t.codigo||'—';
     const h=t.hist;t.desde=h.length?h[h.length-1].t:t.ts;
@@ -492,7 +493,9 @@ function renderReports(list){
 }
 
 // ---------- detail dialog
-let dlgId=null,dlgDirty=false;
+let dlgId=null,dlgDirty=false,dlgEditInfo=false;
+const CAMPO={area:'Área',solicitante_nombre:'Solicitante',titulo:'Título',descripcion:'Descripción',objetivo:'Para qué',urgencia:'Urgencia pedida',fecha_necesaria:'Fecha necesaria',links:'Links',prueba:'Quién prueba',aprueba:'Quién aprueba',prioridad:'Prioridad',orden:'Orden de prioridad',responsable:'Responsable',horas:'Horas estimadas',compromiso:'Fecha compromiso',bloqueo:'Qué lo frena',proximo:'Próximo paso',mensaje_solicitante:'Mensaje para el solicitante',avisado:'Demora avisada'};
+const cv=(k,v)=>v==null||v===''?'(vacío)':k==='avisado'?(v==='true'?'Sí':'No'):/^\d{4}-\d{2}-\d{2}$/.test(v)?ymd(v):(v.length>80?v.slice(0,80)+'…':v);
 const dlg=$('#dlg');
 function openTicket(id,refresh){
   const t=all().find(x=>x.id===id);if(!t)return;
@@ -505,7 +508,22 @@ function openTicket(id,refresh){
   const ag=(t.agregados||[]).map(a=>`<li><small>${fdt(a.t)} · el solicitante agregó:</small><br>${esc(a.x)}</li>`).join('');
   let h=`<div class="chk">Información mínima: ${chk.map(c=>`<span class="${c[1]?'y':'n'}">${c[1]?'✓':'✗'} ${c[0]}</span>`).join('')}</div>
    <dl class="kv">${kv.map(x=>`<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>${ag?`<h3>Información agregada</h3><ul class="feed">${ag}</ul>`:''}`;
-  if(admin){
+  if(admin&&dlgEditInfo){
+    h=`<h3>Editar información del pedido</h3><div class="grid">
+     <label>Área<select data-f="area">${AREAS.map(a=>`<option ${a===t.area?'selected':''}>${esc(a)}</option>`).join('')}</select></label>
+     <label>Solicitante<input data-f="nombre" value="${esc(t.nombre||'')}"></label>
+     <label class="full">Título<input data-f="titulo" maxlength="140" value="${esc(t.titulo||'')}"></label>
+     <label class="full">Descripción<textarea data-f="descripcion">${esc(t.descripcion||'')}</textarea></label>
+     <label class="full">Para qué lo necesitan<textarea data-f="objetivo" style="min-height:60px">${esc(t.objetivo||'')}</textarea></label>
+     <label>Urgencia pedida<select data-f="urgencia">${PRIOS.map(p=>`<option ${p===(t.urgencia||'Media')?'selected':''}>${p}</option>`).join('')}</select></label>
+     <label>Fecha necesaria<input type="date" data-f="fecha" value="${esc(t.fecha||'')}"></label>
+     <label class="full">Links o archivos<input data-f="links" value="${esc(t.links||'')}"></label>
+     <label>Quién prueba<input data-f="prueba" value="${esc(t.prueba||'')}"></label>
+     <label>Quién aprueba<input data-f="aprueba" value="${esc(t.aprueba||'')}"></label></div>
+     <div class="bar" style="margin-top:12px"><button id="dinfo" type="button">Guardar información</button><button id="dinfox" type="button" class="sec">Cancelar</button><span id="dmsg" role="status"></span></div>
+     <p class="note">Cada dato que cambies queda registrado en el historial con tu nombre y la fecha.</p>`;
+  }else if(admin){
+    h+=`<div class="bar" style="margin:10px 0 0"><button id="dedit" type="button" class="sec mini">Editar información del pedido</button></div>`;
     h+=`<h3>Gestión de Sistemas</h3><div class="grid" id="ed">
      <label>Estado<select data-f="estado">${ESTADOS.map(e=>`<option value="${e.k}" ${e.k===t.estado?'selected':''}>${e.n}</option>`).join('')}</select></label>
      <label>Prioridad<select data-f="prioridad">${PRIOS.map(p=>`<option ${p===t.prio?'selected':''}>${p}</option>`).join('')}</select></label>
@@ -525,16 +543,28 @@ function openTicket(id,refresh){
   }
   const notas=admin?(t.notas||[]):[];
   h+=(notas.length?`<h3>Notas internas</h3><ul class="feed">${[...notas].reverse().map(n=>`<li>${esc(n.x)}<br><small>${esc(nm(n.u))} · ${fdt(n.t)}</small></li>`).join('')}</ul>`:'')+
-   `<h3 style="margin-top:16px">Historial de estados</h3><ul class="feed">${[...t.hist].reverse().map(x=>`<li>${x.de?esc(EN[x.de])+' → ':''}<b>${esc(EN[x.a])}</b><br><small>${esc(nm(x.u))} · ${fdt(x.t)}</small></li>`).join('')}</ul>`;
+   `<h3 style="margin-top:16px">Historial</h3><ul class="feed">${[...t.hist.map(x=>({t:x.t,h:`${x.de?esc(EN[x.de])+' → ':''}<b>${esc(EN[x.a])}</b>`,u:x.u})),...(admin?t.cambios:t.cambios.filter(c=>!['orden','horas','responsable','bloqueo','proximo','avisado'].includes(c.campo))).map(c=>({t:c.t,h:`Editó <b>${esc(CAMPO[c.campo]||c.campo)}</b>: ${esc(cv(c.campo,c.antes))} → ${esc(cv(c.campo,c.despues))}`,u:c.u}))].sort((a,b)=>b.t-a.t).map(x=>`<li>${x.h}<br><small>${esc(nm(x.u))} · ${fdt(x.t)}</small></li>`).join('')}</ul>`;
   $('#dbody').innerHTML=h;
   if(refresh)$('#dbody').scrollTop=sc;
   dlgDirty=false;
   if(!dlg.open){dlg.showModal?dlg.showModal():dlg.setAttribute('open','')}
 }
 $('#dx').onclick=()=>{dlg.close?dlg.close():dlg.removeAttribute('open');dlgId=null};
-dlg.addEventListener('close',()=>{dlgId=null});
+dlg.addEventListener('close',()=>{dlgId=null;dlgEditInfo=false});
 $('#dbody').addEventListener('input',()=>{dlgDirty=true});
 $('#dbody').addEventListener('click',async e=>{
+  if(e.target.id==='dedit'||e.target.id==='dinfox'){if(e.target.id==='dinfox'&&dlgDirty&&!window.confirm('¿Descartar los cambios?'))return;dlgEditInfo=e.target.id==='dedit';openTicket(dlgId,true);return}
+  if(e.target.id==='dinfo'){
+    const t=all().find(x=>x.id===dlgId);if(!t)return;
+    const p={};for(const el of $('#dbody').querySelectorAll('[data-f]'))p[el.dataset.f]=el.value.trim();
+    if(!p.titulo){$('#dmsg').textContent='El título no puede quedar vacío.';return}
+    const cur={area:t.area,nombre:t.nombre||'',titulo:t.titulo||'',descripcion:t.descripcion||'',objetivo:t.objetivo||'',urgencia:t.urgencia||'Media',fecha:t.fecha||'',links:t.links||'',prueba:t.prueba||'',aprueba:t.aprueba||''};
+    for(const k of Object.keys(p))if(p[k]===(cur[k]??''))delete p[k];
+    if(!Object.keys(p).length){dlgEditInfo=false;openTicket(t.id,true);return}
+    $('#dmsg').textContent='Guardando…';
+    const ok=await save(t,p);
+    if(ok){dlgEditInfo=false;dlgDirty=false;openTicket(t.id,true)}else $('#dmsg').textContent='No se pudo guardar';
+    return}
   if(e.target.id==='drej'){
     const t=all().find(x=>x.id===dlgId);if(!t)return;
     const mot=($('#dbody').querySelector('[data-f=msj]').value||'').trim();
@@ -556,13 +586,13 @@ $('#dbody').addEventListener('click',async e=>{
 });
 
 // ---------- writes
-const COLS={estado:'estado',prioridad:'prioridad',orden:'orden',responsable:'responsable',horas:'horas',compromiso:'compromiso',avisado:'avisado',bloqueo:'bloqueo',proximo:'proximo',msj:'mensaje_solicitante'};
+const COLS={area:'area',nombre:'solicitante_nombre',titulo:'titulo',descripcion:'descripcion',objetivo:'objetivo',urgencia:'urgencia',fecha:'fecha_necesaria',links:'links',prueba:'prueba',aprueba:'aprueba',estado:'estado',prioridad:'prioridad',orden:'orden',responsable:'responsable',horas:'horas',compromiso:'compromiso',avisado:'avisado',bloqueo:'bloqueo',proximo:'proximo',msj:'mensaje_solicitante'};
 async function save(t,patch,nota){
   if(saving[t.id])await saving[t.id];
   let done;saving[t.id]=new Promise(r=>done=r);
   try{
     const upd={ultimo_autor:yo()};
-    for(const [k,v] of Object.entries(patch))if(COLS[k])upd[COLS[k]]=k==='orden'?(parseInt(v,10)>0?parseInt(v,10):null):(k==='compromiso'&&!v)?null:v;
+    for(const [k,v] of Object.entries(patch))if(COLS[k])upd[COLS[k]]=k==='orden'?(parseInt(v,10)>0?parseInt(v,10):null):((k==='compromiso'||k==='fecha'||k==='links')&&!v)?null:v;
     const {error}=await sb.from('tickets').update(upd).eq('id',t.id);
     if(error)throw error;
     if(nota){const r=await sb.from('ticket_notas').insert({ticket_id:t.id,tipo:'interna',texto:nota,autor_nombre:yo()});if(r.error)throw r.error}
@@ -767,7 +797,7 @@ async function reload(){
   const err=a.error||b.error||c.error;
   if(err){status.hidden=false;status.className='msg err';status.textContent='No se pudieron leer los tickets: '+err.message;return}
   rows=a.data;evs=b.data;nts=c.data;loaded.t=true;status.hidden=true;
-  const ri=await sb.from('informes').select('*').order('desde',{ascending:false});infs=ri.error?[]:ri.data;
+  const [ri,rc]=await Promise.all([sb.from('informes').select('*').order('desde',{ascending:false}),sb.from('ticket_cambios').select('*').order('created_at')]);infs=ri.error?[]:ri.data;cbs=rc.error?[]:rc.data;
   render();
 }
 (async()=>{
