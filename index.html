@@ -75,6 +75,8 @@ label small{display:block;font-weight:400;color:var(--mute);font-size:12px;margi
 label>input,label>select,label>textarea{margin-top:6px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
 .full{grid-column:1/-1}
+label.miss{color:var(--bad)}label.miss>:is(input,select,textarea){border-color:var(--bad);border-width:2px;background:light-dark(#fdf3f2,#2a1513)}label.miss::after{content:'Este campo es obligatorio';flex:0 0 100%;display:block;font-size:12px;font-weight:600;color:var(--bad);margin-top:4px}
+#fmsg b{color:var(--bad)}
 /* cajas alineadas en cada fila aunque una tenga texto de ayuda */
 .grid>label:not(.inline){display:flex;flex-wrap:wrap;align-content:space-between;column-gap:4px}.grid>label:not(.inline)>:is(input,select,textarea,small){flex:0 0 100%}
 .req{color:var(--bad)}
@@ -269,7 +271,7 @@ dialog::backdrop{background:rgb(20 26 30/.55)}
     <label class="inline" style="flex:0 0 auto;padding-bottom:10px"><input type="checkbox" id="bd">Ver rechazados</label>
   </div>
   <div class="board" id="board"></div>
-  <div id="pub" hidden><div class="tablewrap"><table class="stack"><thead><tr><th>Código</th><th>Orden de prioridad</th><th>Pedido</th><th>Área</th><th>Estado</th><th data-s="ts">Fecha de pedido</th><th data-s="ini">Fecha de inicio</th><th data-s="dur">Duración</th><th data-s="qa">Pase a QA</th></tr></thead><tbody id="pt"></tbody></table></div>
+  <div id="pub" hidden><div class="tablewrap"><table class="stack"><thead><tr><th>Código</th><th data-s="orden">Orden de prioridad</th><th>Pedido</th><th>Área</th><th>Estado</th><th data-s="ts">Fecha de pedido</th><th data-s="ini">Fecha de inicio</th><th data-s="dur">Duración</th><th data-s="qa">Pase a QA</th></tr></thead><tbody id="pt"></tbody></table></div>
   <p class="note" id="pnote"></p></div>
 </section>
 
@@ -281,7 +283,7 @@ dialog::backdrop{background:rgb(20 26 30/.55)}
     <label>Área<select id="la"></select></label>
     <label>Estado<select id="le"></select></label>
   </div>
-  <div class="tablewrap"><table class="stack"><thead><tr><th>Código</th><th>Orden de prioridad</th><th>Pedido</th><th>Área</th><th>Estado</th><th>Prioridad</th><th>Responsable</th><th data-s="comp">Compromiso</th><th data-s="ab">Días abierto</th><th>Próximo paso</th></tr></thead><tbody id="lt"></tbody></table></div>
+  <div class="tablewrap"><table class="stack"><thead><tr><th>Código</th><th data-s="orden">Orden de prioridad</th><th>Pedido</th><th>Área</th><th>Estado</th><th data-s="pr">Prioridad</th><th>Responsable</th><th data-s="comp">Compromiso</th><th data-s="ab">Días abierto</th><th>Próximo paso</th></tr></thead><tbody id="lt"></tbody></table></div>
   <p class="note" id="lnote"></p>
 </section>
 
@@ -367,7 +369,7 @@ function all(){
     t.codigo=t.codigo||'—';
     const h=t.hist;t.desde=h.length?h[h.length-1].t:t.ts;
     t.ult=Math.max(t.desde||0,...(t.notas||[]).map(n=>n.t),...(t.agregados||[]).map(n=>n.t));
-    t.prio=t.prioridad||t.urgencia||'Media';
+    t.prio=t.prioridad||t.urgencia||'Media';t.pr=PO[t.prio]??9;
     t.ini=(t.hist.find(h=>h.a==='desarrollo')||{}).t;t.qa=(t.hist.find(h=>h.a==='qa')||{}).t;
     t.dur=t.ini?days((t.qa||Date.now())-t.ini):null;t.comp=t.compromiso?Date.parse(t.compromiso):null;t.ab=isOpen(t)?days(Date.now()-t.ts):null;
   }
@@ -620,11 +622,15 @@ window.addEventListener('hashchange',setView);
 
 // form
 const f=$('#f');
+f.addEventListener('input',e=>{const l=e.target.closest('label.miss');if(l&&e.target.value.trim())l.classList.remove('miss')});
+f.addEventListener('change',e=>{const l=e.target.closest('label.miss');if(l&&e.target.value.trim())l.classList.remove('miss')});
 f.addEventListener('submit',async e=>{
   e.preventDefault();
   const v=Object.fromEntries(new FormData(f));for(const k in v)v[k]=String(v[k]).trim();
   const miss=[...f.querySelectorAll('[required]')].filter(x=>!x.value.trim());
-  if(miss.length){$('#fmsg').textContent='Faltan campos obligatorios.';miss[0].focus();return}
+  for(const l of f.querySelectorAll('label.miss'))l.classList.remove('miss');
+  if(miss.length){const nms=miss.map(x=>{const l=x.closest('label');l.classList.add('miss');return [...l.childNodes].filter(n=>n.nodeType===3).map(n=>n.nodeValue).join('').trim()});
+    $('#fmsg').innerHTML='<b>Faltan completar:</b> '+nms.map(esc).join(', ')+'.';miss[0].focus();return}
   if(!sb){$('#fmsg').textContent='No hay conexión con la base de datos. Probá de nuevo en un momento.';return}
   $('#send').disabled=true;$('#fmsg').textContent='Enviando…';
   try{
@@ -782,7 +788,7 @@ function applyRol(r){
   rol=r;admin=r==='sistemas';
   $('#roles').hidden=!!r;$('#rolBtn').hidden=!r||!!ROL_FIJO;$('#rolName').textContent=ROLES[r]||'';$('#whoTag').hidden=!(r&&QUIEN);$('#whoTag').innerHTML=QUIEN?`<small>Sistemas</small> ${esc(QUIEN)}`:'';
   for(const a of document.querySelectorAll('nav a[data-sis]'))a.hidden=!admin;
-  document.querySelector('nav a[data-v=pedido]').style.order=admin?'99':'';
+  document.querySelector('nav a[data-v=pedido]').style.order=admin?'99':'';document.querySelector('nav a[data-v=informe]').style.order=admin?'98':'';
   $('#navTablero').textContent=admin?'Tablero Sistemas':'Tablero';
   $('#yoL').hidden=!admin||!!QUIEN;$('#roNote').hidden=admin;$('#sisLead').hidden=!admin;
   if(r)setView();
