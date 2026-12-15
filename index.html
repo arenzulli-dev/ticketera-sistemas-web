@@ -296,7 +296,7 @@ dialog::backdrop{background:rgb(20 26 30/.55)}
     <div class="panel"><h3>Tickets en cada etapa</h3><div class="rows" id="rEst"></div></div>
   </div>
   <div class="two">
-    <div class="panel"><h3>Avance semanal, últimas 8 semanas</h3><div class="lg"><span><i class="c1"></i>Pedidos nuevos</span><span><i class="c2"></i>Pasados a producción</span><span><i class="c3"></i>Cambios de estado</span></div><div class="weeks" id="rWk"></div><div class="wl" id="rWkL"></div></div>
+    <div class="panel"><h3>Avance semanal (desde el 15/12, hasta 8 semanas)</h3><div class="lg"><span><i class="c1"></i>Pedidos nuevos</span><span><i class="c2"></i>Pasados a producción</span><span><i class="c3"></i>Cambios de estado</span></div><div class="weeks" id="rWk"></div><div class="wl" id="rWkL"></div></div>
     <div class="panel"><h3>Días promedio en cada etapa</h3><div class="rows" id="rDur"></div><p class="note">Calculado con el historial de cambios de estado. Los tickets importados de la planilla cuentan desde su fecha de importación.</p></div>
   </div>
   <div class="panel"><h3>Movimientos de los últimos 7 días</h3>
@@ -452,21 +452,23 @@ function renderMine(list){
 function weekStart(t){const d=new Date(t);d.setHours(0,0,0,0);const w=(d.getDay()+6)%7;d.setDate(d.getDate()-w);return d.getTime()}
 function bars(el,rows,max){el.innerHTML=rows.map(r=>`<div class="row"><span>${esc(r.l)}</span><div class="track">${r.v.map((v,i)=>`<i class="c${i+1}" style="width:${max?v/max*100:0}%"></i>`).join('')}</div><b>${esc(r.n)}</b></div>`).join('')||'<p class="note">Sin datos todavía.</p>'}
 let lastWeekText='';
+// Reportes: los indicadores de tiempo (nuevos, pasajes a producción, cambios, duraciones, semanas) cuentan desde esta fecha.
+const REP_DESDE='2026-12-15',REP0=new Date(2026,11,15).getTime();
 function renderReports(list){
   const now=Date.now(),open=list.filter(isOpen);
   const closedAt=t=>{const h=[...t.hist].reverse().find(x=>x.a==='produccion');return h?h.t:null};
   const closed=list.filter(t=>t.estado==='produccion');
-  const c30=closed.filter(t=>now-closedAt(t)<30*DAY);
-  const res=closed.filter(t=>t.src!=='planilla').map(t=>(closedAt(t)-t.ts)/DAY);
+  const c30=closed.filter(t=>now-closedAt(t)<30*DAY&&closedAt(t)>=REP0);
+  const res=closed.filter(t=>t.src!=='planilla'&&t.ts>=REP0).map(t=>(closedAt(t)-t.ts)/DAY);
   const avg=res.length?(res.reduce((a,b)=>a+b,0)/res.length):null;
-  const nuevos7=list.filter(t=>now-t.ts<7*DAY).length;
+  const nuevos7=list.filter(t=>now-t.ts<7*DAY&&t.ts>=REP0).length;
   $('#kpis').innerHTML=[
    [open.length,'Abiertos',`${open.filter(t=>t.prio==='Crítica').length} críticos · ${open.filter(t=>t.bloqueo).length} frenados`],
    [nuevos7,'Nuevos en 7 días','Pedidos cargados por las áreas'],
-   [c30.length,'A producción en 30 días',`${closed.length} en total`],
+   [c30.length,'A producción en 30 días',`desde el ${ymd(REP_DESDE)}`],
    [avg==null?'—':avg.toFixed(1),'Días de resolución promedio','Desde la carga hasta producción, sin los importados']
   ].map(k=>`<div class="kpi"><b>${esc(k[0])}</b><span>${esc(k[1])}</span><small>${esc(k[2])}</small></div>`).join('');
-  $('#rlead').textContent=`${list.length} tickets en total. Los números se recalculan solos con cada cambio en el tablero.`;
+  $('#rlead').textContent=`${list.length} tickets en total. Los indicadores de tiempo cuentan desde el ${ymd(REP_DESDE)}; se recalculan solos con cada cambio en el tablero.`;
   const ar=AREAS.map(a=>({l:a,o:list.filter(t=>t.area===a&&isOpen(t)).length,c:list.filter(t=>t.area===a&&t.estado==='produccion').length})).filter(r=>r.o+r.c).sort((x,y)=>(y.o+y.c)-(x.o+x.c));
   const mA=Math.max(1,...ar.map(r=>r.o+r.c));
   bars($('#rArea'),ar.map(r=>({l:r.l,v:[r.o,r.c],n:`${r.o} / ${r.c}`})),mA);
@@ -474,19 +476,19 @@ function renderReports(list){
   bars($('#rEst'),er.map(r=>({l:r.l,v:[r.n],n:r.n})),Math.max(1,...er.map(r=>r.n)));
   // durations
   const acc={};
-  for(const t of list){const h=t.hist;for(let i=0;i<h.length;i++){const end=i+1<h.length?h[i+1].t:(isOpen(t)?now:null);if(end==null)continue;(acc[h[i].a]??=[]).push((end-h[i].t)/DAY)}}
+  for(const t of list){const h=t.hist;for(let i=0;i<h.length;i++){if(h[i].t<REP0)continue;const end=i+1<h.length?h[i+1].t:(isOpen(t)?now:null);if(end==null)continue;(acc[h[i].a]??=[]).push((end-h[i].t)/DAY)}}
   const dr=ESTADOS.filter(e=>!['produccion','descartado'].includes(e.k)).map(e=>{const a=acc[e.k]||[];const v=a.length?a.reduce((x,y)=>x+y,0)/a.length:0;return {l:e.n,v:[v],n:a.length?v.toFixed(1)+' d':'—'}});
   bars($('#rDur'),dr,Math.max(1,...dr.map(r=>r.v[0])));
   // weeks
-  const ws=weekStart(now),W=[...Array(8)].map((_,i)=>ws-(7-i)*7*DAY);
-  const moves=list.flatMap(t=>t.hist.slice(1).map(h=>({...h,t0:t})));
-  const wd=W.map(w=>({w,n:list.filter(t=>t.ts>=w&&t.ts<w+7*DAY).length,c:moves.filter(m=>m.a==='produccion'&&m.t>=w&&m.t<w+7*DAY).length,m:moves.filter(m=>m.t>=w&&m.t<w+7*DAY).length}));
+  const ws=weekStart(now),W=[...Array(8)].map((_,i)=>ws-(7-i)*7*DAY).filter(w=>w+7*DAY>REP0);
+  const moves=list.flatMap(t=>t.hist.slice(1).filter(h=>h.t>=REP0).map(h=>({...h,t0:t})));
+  const wd=W.map(w=>({w,n:list.filter(t=>t.ts>=Math.max(w,REP0)&&t.ts<w+7*DAY).length,c:moves.filter(m=>m.a==='produccion'&&m.t>=w&&m.t<w+7*DAY).length,m:moves.filter(m=>m.t>=w&&m.t<w+7*DAY).length}));
   const mW=Math.max(1,...wd.flatMap(x=>[x.n,x.c,x.m]));
   $('#rWk').innerHTML=wd.map(x=>`<div class="wk" title="${x.n} nuevos, ${x.c} a producción, ${x.m} cambios"><i class="c1" style="height:${x.n/mW*100}%"></i><i class="c2" style="height:${x.c/mW*100}%"></i><i class="c3" style="height:${x.m/mW*100}%"></i></div>`).join('');
   $('#rWkL').innerHTML=wd.map(x=>`<span>${fd(x.w).slice(0,5)}<br>${x.n}·${x.c}·${x.m}</span>`).join('');
   const recent=moves.filter(m=>now-m.t<7*DAY).sort((a,b)=>b.t-a.t);
   $('#rFeed').innerHTML=recent.map(m=>`<li><b>${esc(m.t0.codigo)}</b> ${esc(m.t0.titulo)}: ${esc(EN[m.de]||'—')} → <b>${esc(EN[m.a])}</b> <small>· ${esc(nm(m.u))} · ${fdt(m.t)}</small></li>`).join('')||'<li>Sin movimientos en los últimos 7 días.</li>';
-  const nuevosL=list.filter(t=>now-t.ts<7*DAY),prodL=recent.filter(m=>m.a==='produccion');
+  const nuevosL=list.filter(t=>now-t.ts<7*DAY&&t.ts>=REP0),prodL=recent.filter(m=>m.a==='produccion');
   lastWeekText=`Resumen semanal de Sistemas (${fd(now-7*DAY)} al ${fd(now)})\n\n`+
    `Abiertos: ${open.length} (${open.filter(t=>t.prio==='Crítica').length} críticos, ${open.filter(t=>t.bloqueo).length} frenados)\n`+
    `Pedidos nuevos: ${nuevosL.length}\n`+nuevosL.map(t=>`  - ${t.codigo} ${t.titulo} (${t.area})`).join('\n')+(nuevosL.length?'\n':'')+
