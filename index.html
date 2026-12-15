@@ -266,7 +266,7 @@ dialog::backdrop{background:rgb(20 26 30/.55)}
     <label>Buscar<input id="bq" type="search" placeholder="Título, código, área…"></label>
     <label>Área<select id="ba"></select></label>
     <label>Responsable<select id="br"></select></label>
-    <label class="inline" style="flex:0 0 auto;padding-bottom:10px"><input type="checkbox" id="bd">Ver descartados</label>
+    <label class="inline" style="flex:0 0 auto;padding-bottom:10px"><input type="checkbox" id="bd">Ver rechazados</label>
   </div>
   <div class="board" id="board"></div>
   <div id="pub" hidden><div class="tablewrap"><table class="stack"><thead><tr><th>Código</th><th>Orden de prioridad</th><th>Pedido</th><th>Área</th><th>Estado</th><th data-s="ts">Fecha de pedido</th><th data-s="ini">Fecha de inicio</th><th data-s="dur">Duración</th><th data-s="qa">Pase a QA</th></tr></thead><tbody id="pt"></tbody></table></div>
@@ -324,7 +324,7 @@ const ESTADOS=[
  {k:'desarrollo',n:'En desarrollo',d:'Sistemas trabajando'},
  {k:'qa',n:'En QA',d:'Pasos 7 y 8 · Prueba el responsable'},
  {k:'produccion',n:'En producción',d:'Paso 9 · Disponible para todos'},
- {k:'descartado',n:'Descartado',d:'No se hace o se unificó con otro'}];
+ {k:'descartado',n:'Rechazado',d:'No se hace: rechazado, descartado o unificado con otro'}];
 const CC={nuevo:'#8a949c',info:'#c4302b',analisis:'#6b7fd7',priorizado:'#fcc62a',desarrollo:'#0058a9',qa:'#e0882a',produccion:'#2f7d36',descartado:'#5b646b'};
 const EN=Object.fromEntries(ESTADOS.map(e=>[e.k,e.n]));
 const AREAS=['Comercial','Operaciones','CX','Finanzas','Facturación','Administración','RRHH','Dirección','Sistemas','Otra'];
@@ -346,7 +346,7 @@ let rows=[],evs=[],nts=[],infs=[],saving={};
 let infId=null,infCur=null,infDirty=false;
 const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
 let colMin=[];try{colMin=JSON.parse(LS('ipe-col-min')||'[]')}catch(e){}
-const yo=()=>($('#yo').value||'').trim()||'Sin nombre';
+const yo=()=>(typeof QUIEN!=='undefined'&&QUIEN)||($('#yo').value||'').trim()||'Sin nombre';
 let misIds=[];try{misIds=JSON.parse(LS('ipe-mis-pedidos')||'[]')}catch(e){}
 const status=$('#status');
 
@@ -516,10 +516,10 @@ function openTicket(id,refresh){
      <label class="inline" style="align-self:end;padding-bottom:10px"><input type="checkbox" data-f="avisado" ${t.avisado?'checked':''}>Demora avisada al solicitante</label>
      <label class="full">Qué lo frena<small>Dejalo vacío si avanza normal.</small><input data-f="bloqueo" value="${esc(t.bloqueo||'')}"></label>
      <label class="full">Próximo paso<input data-f="proximo" value="${esc(t.proximo||'')}"></label>
-     <label class="full">Mensaje para el solicitante<small>Lo ve quien cargó el pedido. Usalo para pedir información o avisar la demora.</small><textarea data-f="msj" style="min-height:60px">${esc(t.msj||'')}</textarea></label>
+     <label class="full">Mensaje para el solicitante<small>Lo ve quien cargó el pedido. Usalo para pedir información, avisar la demora o explicar por qué se rechaza.</small><textarea data-f="msj" style="min-height:60px">${esc(t.msj||'')}</textarea></label>
      <label class="full">Agregar nota interna<textarea id="nota" style="min-height:60px"></textarea></label>
      </div><datalist id="respL">${[...new Set(all().map(x=>x.responsable).filter(Boolean))].map(r=>`<option value="${esc(r)}">`).join('')}</datalist>
-     <div class="bar" style="margin-top:12px"><button id="dsave" type="button">Guardar cambios</button><span id="dmsg" role="status"></span></div>`;
+     <div class="bar" style="margin-top:12px"><button id="dsave" type="button">Guardar cambios</button>${t.estado!=='descartado'?'<button id="drej" type="button" class="sec" style="color:var(--bad);border-color:var(--bad)">Rechazar pedido</button>':''}<span id="dmsg" role="status"></span></div>`;
   }else{
     h+=`<dl class="kv"><dt>Estado</dt><dd>${esc(EN[t.estado])}</dd><dt>Prioridad</dt><dd>${esc(t.prio)}</dd>${t.orden?`<dt>Orden de prioridad</dt><dd>${t.orden}</dd>`:''}${t.responsable?`<dt>Responsable</dt><dd>${esc(t.responsable)}</dd>`:''}${t.compromiso?`<dt>Compromiso</dt><dd>${esc(ymd(t.compromiso))}</dd>`:''}${t.bloqueo?`<dt>Qué lo frena</dt><dd>${esc(t.bloqueo)}</dd>`:''}${t.proximo?`<dt>Próximo paso</dt><dd>${esc(t.proximo)}</dd>`:''}</dl>`;
   }
@@ -535,6 +535,15 @@ $('#dx').onclick=()=>{dlg.close?dlg.close():dlg.removeAttribute('open');dlgId=nu
 dlg.addEventListener('close',()=>{dlgId=null});
 $('#dbody').addEventListener('input',()=>{dlgDirty=true});
 $('#dbody').addEventListener('click',async e=>{
+  if(e.target.id==='drej'){
+    const t=all().find(x=>x.id===dlgId);if(!t)return;
+    const mot=($('#dbody').querySelector('[data-f=msj]').value||'').trim();
+    if(!mot){$('#dmsg').textContent='Para rechazar, escribí el motivo en "Mensaje para el solicitante".';$('#dbody').querySelector('[data-f=msj]').focus();return}
+    if(!window.confirm('¿Rechazar el pedido '+t.codigo+'? El solicitante va a ver el motivo.'))return;
+    $('#dmsg').textContent='Rechazando…';
+    const ok=await save(t,{estado:'descartado',msj:mot},'Pedido rechazado. Motivo: '+mot);
+    $('#dmsg').textContent=ok?'Pedido rechazado':'No se pudo rechazar';if(ok){dlgDirty=false;openTicket(t.id,true)}
+    return}
   if(e.target.id!=='dsave')return;
   const t=all().find(x=>x.id===dlgId);if(!t)return;
   const p={};
@@ -735,13 +744,16 @@ new MutationObserver(ms=>{if(rol!=='externo')return;for(const m of ms){if(m.type
 const ROLES={sistemas:'Sistemas',externo:'Otras áreas'};
 // Rol fijo por link: ?rol=externo o ?rol=sistemas entra directo y oculta el botón de cambiar rol.
 const ROL_FIJO=(()=>{const r=new URLSearchParams(location.search).get('rol');return ROLES[r]?r:null})();
+// Accesos personales de Sistemas: ?rol=sistemas&quien=jorge|agostina fija el nombre que queda en el historial.
+const QUIENES={jorge:'Jorge Carrieres',agostina:'Agostina Renzulli'};
+const QUIEN=ROL_FIJO==='sistemas'?QUIENES[(new URLSearchParams(location.search).get('quien')||'').toLowerCase()]||null:null;
 function getRol(){if(ROL_FIJO)return ROL_FIJO;const r=LS('ipe-rol');return ROLES[r]?r:null}
 function applyRol(r){
   rol=r;admin=r==='sistemas';
-  $('#roles').hidden=!!r;$('#rolBtn').hidden=!r||!!ROL_FIJO;$('#rolName').textContent=ROLES[r]||'';
+  $('#roles').hidden=!!r;$('#rolBtn').hidden=!r||!!ROL_FIJO;$('#rolName').textContent=(ROLES[r]||'')+(QUIEN?' · '+QUIEN:'');
   for(const a of document.querySelectorAll('nav a[data-sis]'))a.hidden=!admin;
   $('#navTablero').textContent=admin?'Tablero Sistemas':'Tablero';
-  $('#yoL').hidden=!admin;$('#roNote').hidden=admin;$('#sisLead').hidden=!admin;
+  $('#yoL').hidden=!admin||!!QUIEN;$('#roNote').hidden=admin;$('#sisLead').hidden=!admin;
   if(r)setView();
   deQA(document.body);
 }
