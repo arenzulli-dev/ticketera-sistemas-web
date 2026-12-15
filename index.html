@@ -148,6 +148,11 @@ button.mini{min-height:36px;padding:6px 14px;font-size:13px}
 .area{font-weight:700;color:var(--ink)}
 .blk{display:block;color:var(--bad);font-size:12px;margin-top:8px;line-height:1.3;background:light-dark(#fdecea,#3a1f1e);border-radius:8px;padding:5px 8px}
 .code{font-size:12px;font-weight:800;color:var(--blue)}
+/* estados con color en el listado externo */
+.est{display:inline-block;white-space:nowrap;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;color:light-dark(color-mix(in srgb,var(--cc) 80%,#000),color-mix(in srgb,var(--cc) 45%,#fff));background:light-dark(color-mix(in srgb,var(--cc) 14%,#fff),color-mix(in srgb,var(--cc) 22%,#0f1112))}
+.est.fuerte{background:var(--cc);color:#fff;box-shadow:0 0 0 3px color-mix(in srgb,var(--cc) 22%,transparent)}
+tr.hl>td{background:light-dark(color-mix(in srgb,var(--hc) 7%,#fff),color-mix(in srgb,var(--hc) 12%,#0f1112))}tr.hl>td:first-child{box-shadow:inset 4px 0 0 var(--hc)}
+tr.hl-qa{--hc:#e0882a}tr.hl-produccion{--hc:#2f7d36}
 td.ord{font-weight:800;text-align:center}
 .foot{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
 /* table */
@@ -271,7 +276,7 @@ dialog::backdrop{background:rgb(20 26 30/.55)}
     <label class="inline" style="flex:0 0 auto;padding-bottom:10px"><input type="checkbox" id="bd">Ver rechazados</label>
   </div>
   <div class="board" id="board"></div>
-  <div id="pub" hidden><div class="tablewrap"><table class="stack"><thead><tr><th>Código</th><th data-s="orden">Orden de prioridad</th><th>Pedido</th><th>Área</th><th>Estado</th><th data-s="ts">Fecha de pedido</th><th data-s="ini">Fecha de inicio</th><th data-s="dur">Duración</th><th data-s="qa">Pase a QA</th></tr></thead><tbody id="pt"></tbody></table></div>
+  <div id="pub" hidden><div class="tablewrap"><table class="stack"><thead><tr><th>Código</th><th data-s="orden">Orden de prioridad</th><th>Pedido</th><th>Área</th><th>Estado</th><th data-s="ts">Fecha de pedido</th><th data-s="ini">Fecha de inicio</th><th data-s="dur">Duración</th><th data-s="qa">Disponible para probar</th><th>Próximo paso</th></tr></thead><tbody id="pt"></tbody></table></div>
   <p class="note" id="pnote"></p></div>
 </section>
 
@@ -432,8 +437,8 @@ for(const id of ['pt','lt'])$('#'+id).closest('table').querySelector('thead').ad
 function renderPub(f){
   f=sortBy('pt',f.filter(t=>t.estado!=='descartado'),byOrden);
   $('#pt').innerHTML=f.map(t=>{const ini=t.ini,qa=t.qa,du=t.dur;
-    return `<tr data-id="${esc(t.id)}"><td class="code">${esc(t.codigo)}</td><td class="ord">${t.orden??''}</td><td><b>${esc(t.titulo)}</b></td><td>${esc(t.area)}</td><td>${esc(EN[t.estado])}</td><td>${fd(t.ts)}</td><td>${fd(ini)}</td><td>${du===null?'':du+(du===1?' día':' días')+(qa?'':' (en curso)')}</td><td>${fd(qa)}</td></tr>`}).join('')||'<tr><td colspan="9">No hay pedidos con estos filtros.</td></tr>';
-  $('#pnote').textContent=`${f.length} pedidos. Duración: desde el inicio del desarrollo hasta el pase a QA (o hasta hoy si sigue en curso). Actualizado en vivo.`;
+    return `<tr data-id="${esc(t.id)}" class="${t.estado==='produccion'||t.estado==='qa'?'hl hl-'+t.estado:''}"><td class="code">${esc(t.codigo)}</td><td class="ord">${t.orden??''}</td><td><b>${esc(t.titulo)}</b></td><td>${esc(t.area)}</td><td><span class="est${t.estado==='produccion'||t.estado==='qa'?' fuerte':''}" style="--cc:${CC[t.estado]}">${t.estado==='produccion'?'✓ ':t.estado==='qa'?'● ':''}${esc(EN[t.estado])}</span></td><td>${fd(t.ts)}</td><td>${fd(ini)}</td><td>${du===null?'':du+(du===1?' día':' días')+(qa?'':' (en curso)')}</td><td>${fd(qa)}</td><td>${esc(t.proximo||'')}</td></tr>`}).join('')||'<tr><td colspan="10">No hay pedidos con estos filtros.</td></tr>';
+  $('#pnote').textContent=`${f.length} pedidos. Duración: desde el inicio del desarrollo hasta que está disponible para probar (o hasta hoy si sigue en curso). Actualizado en vivo.`;
 }
 function renderList(list){
   const q=$('#lq').value.toLowerCase(),a=$('#la').value,e=$('#le').value;
