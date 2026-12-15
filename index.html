@@ -28,7 +28,7 @@ body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:14px/1
 .hd h1{color:var(--acc);font-size:clamp(24px,4vw,36px);line-height:1.02;font-weight:800;margin:0;letter-spacing:-.01em}
 .hd p.upd{font-size:12px;font-weight:700;opacity:1;margin-top:2px;color:light-dark(#0369a1,#7dd3fc)}
 .hd p{margin:4px 0 0;font-size:13px;font-weight:600;opacity:.75}
-.who{font-size:13px;font-weight:600;background:var(--navbg);border-radius:999px;padding:6px 14px}
+#whoTag{background:var(--surf);border:1px solid var(--line);padding:8px 14px}.who small{font-weight:600;opacity:.7;margin-right:4px}.who{font-size:13px;font-weight:600;background:var(--navbg);border-radius:999px;padding:6px 14px}
 .who:empty{display:none}
 #theme{background:var(--navbg);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:8px 16px;display:flex;gap:8px;align-items:center}
 #theme svg{width:18px;height:18px}
@@ -199,7 +199,7 @@ dialog::backdrop{background:rgb(20 26 30/.55)}
 </head>
 <body>
 <header class="top"><svg class="waves" viewBox="0 0 920 220" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><style>.cl{fill:currentColor;fill-opacity:.12}.cd{fill:currentColor;fill-opacity:.35}.tx{stroke:var(--bg);stroke-width:2.5;stroke-linecap:round;opacity:.7}.tr path{fill:none;stroke:currentColor;stroke-width:1.6}.tr circle{fill:currentColor}</style><rect x="424" y="56" width="72" height="122" rx="8" class="cl"/><rect x="430" y="70" width="60" height="18" rx="4" class="cd"/><line x1="438" y1="79" x2="460" y2="79" class="tx"/><rect x="430" y="96" width="60" height="18" rx="4" class="cd"/><line x1="438" y1="105" x2="467" y2="105" class="tx"/><rect x="430" y="122" width="60" height="18" rx="4" class="cd"/><line x1="438" y1="131" x2="474" y2="131" class="tx"/><rect x="430" y="148" width="60" height="18" rx="4" class="cd"/><line x1="438" y1="157" x2="461" y2="157" class="tx"/><rect x="514" y="56" width="72" height="96" rx="8" class="cl"/><rect x="520" y="70" width="60" height="18" rx="4" class="cd"/><line x1="528" y1="79" x2="550" y2="79" class="tx"/><rect x="520" y="96" width="60" height="18" rx="4" class="cd"/><line x1="528" y1="105" x2="557" y2="105" class="tx"/><rect x="520" y="122" width="60" height="18" rx="4" class="cd"/><line x1="528" y1="131" x2="564" y2="131" class="tx"/><rect x="604" y="56" width="72" height="70" rx="8" class="cl"/><rect x="610" y="70" width="60" height="18" rx="4" class="cd"/><line x1="618" y1="79" x2="640" y2="79" class="tx"/><rect x="610" y="96" width="60" height="18" rx="4" class="cd"/><line x1="618" y1="105" x2="647" y2="105" class="tx"/><g class="tr"><path d="M920 14 H472 Q460 14 460 26 V56"/><circle cx="460" cy="56" r="3.5"/><path d="M920 26 H562 Q550 26 550 38 V56"/><circle cx="550" cy="56" r="3.5"/><path d="M920 38 H652 Q640 38 640 50 V56"/><circle cx="640" cy="56" r="3.5"/><path d="M920 150 H720 Q710 150 710 140 V110 Q710 100 700 100 H682"/><circle cx="682" cy="100" r="3.5"/><path d="M920 196 H430 Q420 196 420 186 V172"/><circle cx="420" cy="172" r="3.5"/></g></svg><div class="wrap">
-  <div class="hd"><span class="logo"><img class="logo-l" src="logo-color.png" alt="Integral Pack"><img class="logo-d" src="logo-blanco.png" alt="Integral Pack"></span><div class="ttl"><h1>Pedidos a Sistemas</h1><p>Mesa de pedidos del área de Sistemas · Integral Pack</p><p class="upd" id="upd"></p></div><button id="rolBtn" type="button" hidden>Rol: <span id="rolName"></span> · Cambiar</button><button id="theme" type="button" aria-label="Cambiar a modo oscuro"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path id="thi" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span id="tht">Oscuro</span></button></div>
+  <div class="hd"><span class="logo"><img class="logo-l" src="logo-color.png" alt="Integral Pack"><img class="logo-d" src="logo-blanco.png" alt="Integral Pack"></span><div class="ttl"><h1>Pedidos a Sistemas</h1><p>Mesa de pedidos del área de Sistemas · Integral Pack</p><p class="upd" id="upd"></p></div><span class="who" id="whoTag" hidden></span><button id="rolBtn" type="button" hidden>Rol: <span id="rolName"></span> · Cambiar</button><button id="theme" type="button" aria-label="Cambiar a modo oscuro"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path id="thi" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span id="tht">Oscuro</span></button></div>
   <nav id="nav">
     <a href="#pedido" data-v="pedido">Cargar pedido</a>
     <a href="#tablero" data-v="tablero" id="navTablero">Tablero</a>
@@ -750,7 +750,7 @@ const QUIEN=ROL_FIJO==='sistemas'?QUIENES[(new URLSearchParams(location.search).
 function getRol(){if(ROL_FIJO)return ROL_FIJO;const r=LS('ipe-rol');return ROLES[r]?r:null}
 function applyRol(r){
   rol=r;admin=r==='sistemas';
-  $('#roles').hidden=!!r;$('#rolBtn').hidden=!r||!!ROL_FIJO;$('#rolName').textContent=(ROLES[r]||'')+(QUIEN?' · '+QUIEN:'');
+  $('#roles').hidden=!!r;$('#rolBtn').hidden=!r||!!ROL_FIJO;$('#rolName').textContent=ROLES[r]||'';$('#whoTag').hidden=!(r&&QUIEN);$('#whoTag').innerHTML=QUIEN?`<small>Sistemas</small> ${esc(QUIEN)}`:'';
   for(const a of document.querySelectorAll('nav a[data-sis]'))a.hidden=!admin;
   $('#navTablero').textContent=admin?'Tablero Sistemas':'Tablero';
   $('#yoL').hidden=!admin||!!QUIEN;$('#roNote').hidden=admin;$('#sisLead').hidden=!admin;
