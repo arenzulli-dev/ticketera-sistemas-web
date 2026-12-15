@@ -444,9 +444,12 @@ function renderList(list){
   $('#lnote').textContent=`${f.length} de ${list.length} pedidos. Actualizado en vivo.`;
 }
 function renderMine(list){
-  const mine=list.filter(t=>t.mio).sort((a,b)=>b.ts-a.ts);
+  // Formulario público: la lista aparece recién cuando se elige el área, y muestra los pedidos de esa área.
+  const ar=document.querySelector('#f [name=area]').value;
+  if(!ar){$('#mine').innerHTML='';return}
+  const mine=list.filter(t=>t.area===ar).sort((a,b)=>b.ts-a.ts);
   if(!mine.length){$('#mine').innerHTML='';return}
-  $('#mine').innerHTML='<h3>Tus pedidos</h3><ul>'+mine.map(t=>`<li><span class="code">${esc(t.codigo)}</span> ${esc(t.titulo)}<div class="meta"><span class="pill">${esc(EN[t.estado])}</span><span>cargado ${fd(t.ts)}</span></div>${t.msj?`<div class="blk">Sistemas: ${esc(t.msj)}</div>`:''}${t.estado==='info'?`<button class="sec" data-add="${esc(t.id)}" style="margin-top:6px">Agregar información</button>`:''}</li>`).join('')+'</ul>';
+  $('#mine').innerHTML=`<h3>Pedidos de ${esc(ar)}</h3><ul>`+mine.map(t=>`<li><span class="code">${esc(t.codigo)}</span> ${esc(t.titulo)}<div class="meta"><span class="pill">${esc(EN[t.estado])}</span><span>cargado ${fd(t.ts)}</span></div>${t.msj?`<div class="blk">Sistemas: ${esc(t.msj)}</div>`:''}${t.estado==='info'?`<button class="sec" data-add="${esc(t.id)}" style="margin-top:6px">Agregar información</button>`:''}</li>`).join('')+'</ul>';
 }
 // reports
 function weekStart(t){const d=new Date(t);d.setHours(0,0,0,0);const w=(d.getDay()+6)%7;d.setDate(d.getDate()-w);return d.getTime()}
@@ -626,6 +629,7 @@ window.addEventListener('hashchange',setView);
 const f=$('#f');
 f.addEventListener('input',e=>{const l=e.target.closest('label.miss');if(l&&e.target.value.trim())l.classList.remove('miss')});
 f.addEventListener('change',e=>{const l=e.target.closest('label.miss');if(l&&e.target.value.trim())l.classList.remove('miss')});
+document.querySelector('#f [name=area]').addEventListener('change',()=>renderMine(all()));
 f.addEventListener('submit',async e=>{
   e.preventDefault();
   const v=Object.fromEntries(new FormData(f));for(const k in v)v[k]=String(v[k]).trim();
