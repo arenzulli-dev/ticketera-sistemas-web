@@ -752,6 +752,7 @@ function applyRol(r){
   rol=r;admin=r==='sistemas';
   $('#roles').hidden=!!r;$('#rolBtn').hidden=!r||!!ROL_FIJO;$('#rolName').textContent=ROLES[r]||'';$('#whoTag').hidden=!(r&&QUIEN);$('#whoTag').innerHTML=QUIEN?`<small>Sistemas</small> ${esc(QUIEN)}`:'';
   for(const a of document.querySelectorAll('nav a[data-sis]'))a.hidden=!admin;
+  document.querySelector('nav a[data-v=pedido]').style.order=admin?'99':'';
   $('#navTablero').textContent=admin?'Tablero Sistemas':'Tablero';
   $('#yoL').hidden=!admin||!!QUIEN;$('#roNote').hidden=admin;$('#sisLead').hidden=!admin;
   if(r)setView();
