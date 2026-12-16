@@ -237,14 +237,15 @@ dialog::backdrop{background:rgb(20 26 30/.55)}
         <label>Tu nombre <span class="req">*</span><input name="nombre" required autocomplete="name"></label>
       </div></fieldset>
       <fieldset><legend>Qué se necesita</legend><div class="grid">
-        <label class="full">Título del pedido <span class="req">*</span><small>Una frase corta, por ejemplo “Agregar campo remitente al Excel de facturación”.</small><input name="titulo" required maxlength="140"></label>
+        <label class="full">Tipo de pedido <span class="req">*</span><small>Tarea: algo puntual para resolver. Agregado/Mejora: un cambio o una función nueva en el sistema.</small><select name="tipo" required><option value="">Elegí</option><option>Tarea</option><option>Agregado/Mejora al sistema</option></select></label>
+        <label class="full" data-mejora>Título del pedido <span class="req">*</span><small>Una frase corta, por ejemplo “Agregar campo remitente al Excel de facturación”.</small><input name="titulo" required maxlength="140"></label>
         <label class="full">Descripción detallada <span class="req">*</span><small>Qué hay que hacer, en qué pantalla o proceso, ejemplos o casos.</small><textarea name="descripcion" required></textarea></label>
-        <label class="full">Para qué lo necesitan <span class="req">*</span><small>Qué problema resuelve o qué se gana. Ayuda a priorizar.</small><textarea name="objetivo" required style="min-height:70px"></textarea></label>
-        <label>Urgencia sugerida<select name="urgencia"><option>Media</option><option>Baja</option><option>Alta</option><option>Crítica</option></select></label>
-        <label>Fecha en que lo necesitan<small>Si hay una fecha límite real.</small><input type="date" name="fecha"></label>
+        <label class="full" data-mejora>Para qué lo necesitan <span class="req">*</span><small>Qué problema resuelve o qué se gana. Ayuda a priorizar.</small><textarea name="objetivo" required style="min-height:70px"></textarea></label>
+        <label data-mejora>Urgencia sugerida<select name="urgencia"><option>Media</option><option>Baja</option><option>Alta</option><option>Crítica</option></select></label>
+        <label data-mejora>Fecha en que lo necesitan<small>Si hay una fecha límite real.</small><input type="date" name="fecha"></label>
         <label class="full">Links o archivos de referencia<small>Pegá links a Drive, capturas o planillas.</small><input name="links"></label>
       </div></fieldset>
-      <fieldset><legend>Prueba y aprobación</legend><div class="grid">
+      <fieldset data-mejora><legend>Prueba y aprobación</legend><div class="grid">
         <label>Quién va a probar en QA <span class="req">*</span><input name="prueba" required></label>
         <label>Quién aprueba la funcionalidad <span class="req">*</span><input name="aprueba" required></label>
       </div></fieldset>
@@ -506,7 +507,7 @@ function renderReports(list){
 
 // ---------- detail dialog
 let dlgId=null,dlgDirty=false,dlgEditInfo=false;
-const CAMPO={area:'Área',solicitante_nombre:'Solicitante',titulo:'Título',descripcion:'Descripción',objetivo:'Para qué',urgencia:'Urgencia pedida',fecha_necesaria:'Fecha necesaria',links:'Links',prueba:'Quién prueba',aprueba:'Quién aprueba',prioridad:'Prioridad',orden:'Orden de prioridad',responsable:'Responsable',horas:'Horas estimadas',compromiso:'Fecha compromiso',bloqueo:'Qué lo frena',proximo:'Próximo paso',mensaje_solicitante:'Mensaje para el solicitante',avisado:'Demora avisada'};
+const CAMPO={tipo:'Tipo de pedido',area:'Área',solicitante_nombre:'Solicitante',titulo:'Título',descripcion:'Descripción',objetivo:'Para qué',urgencia:'Urgencia pedida',fecha_necesaria:'Fecha necesaria',links:'Links',prueba:'Quién prueba',aprueba:'Quién aprueba',prioridad:'Prioridad',orden:'Orden de prioridad',responsable:'Responsable',horas:'Horas estimadas',compromiso:'Fecha compromiso',bloqueo:'Qué lo frena',proximo:'Próximo paso',mensaje_solicitante:'Mensaje para el solicitante',avisado:'Demora avisada'};
 const cv=(k,v)=>v==null||v===''?'(vacío)':k==='avisado'?(v==='true'?'Sí':'No'):/^\d{4}-\d{2}-\d{2}$/.test(v)?ymd(v):(v.length>80?v.slice(0,80)+'…':v);
 const dlg=$('#dlg');
 function openTicket(id,refresh){
@@ -515,7 +516,7 @@ function openTicket(id,refresh){
   const sc=$('#dbody').scrollTop;
   $('#dt').textContent=`${t.codigo} · ${t.titulo||''}`;
   const has=v=>v&&String(v).trim().length>3;
-  const chk=[['Descripción',has(t.descripcion)],['Para qué',has(t.objetivo)],['Quién prueba',has(t.prueba)],['Quién aprueba',has(t.aprueba)]];
+  const chk=t.tipo==='Tarea'?[['Descripción',has(t.descripcion)]]:[['Descripción',has(t.descripcion)],['Para qué',has(t.objetivo)],['Quién prueba',has(t.prueba)],['Quién aprueba',has(t.aprueba)]];
   const kv=[['Área',t.area],['Solicitante',t.nombre],['Tipo',t.tipo],['Sistema',t.sistema],['Descripción',t.descripcion],['Para qué',t.objetivo],['Urgencia pedida',t.urgencia],['Fecha necesaria',ymd(t.fecha)],['Prueba en QA',t.prueba],['Aprueba',t.aprueba],['Links',t.links],['Cargado',fd(t.ts)]].filter(x=>x[1]);
   const ag=(t.agregados||[]).map(a=>`<li><small>${fdt(a.t)} · el solicitante agregó:</small><br>${esc(a.x)}</li>`).join('');
   let h=`<div class="chk">Información mínima: ${chk.map(c=>`<span class="${c[1]?'y':'n'}">${c[1]?'✓':'✗'} ${c[0]}</span>`).join('')}</div>
@@ -524,6 +525,7 @@ function openTicket(id,refresh){
     h=`<h3>Editar información del pedido</h3><div class="grid">
      <label>Área<select data-f="area">${AREAS.map(a=>`<option ${a===t.area?'selected':''}>${esc(a)}</option>`).join('')}</select></label>
      <label>Solicitante<input data-f="nombre" value="${esc(t.nombre||'')}"></label>
+     <label>Tipo de pedido<select data-f="tipo"><option value="">—</option>${['Tarea','Agregado/Mejora al sistema'].map(o=>`<option ${o===t.tipo?'selected':''}>${o}</option>`).join('')}</select></label>
      <label class="full">Título<input data-f="titulo" maxlength="140" value="${esc(t.titulo||'')}"></label>
      <label class="full">Descripción<textarea data-f="descripcion">${esc(t.descripcion||'')}</textarea></label>
      <label class="full">Para qué lo necesitan<textarea data-f="objetivo" style="min-height:60px">${esc(t.objetivo||'')}</textarea></label>
@@ -570,7 +572,7 @@ $('#dbody').addEventListener('click',async e=>{
     const t=all().find(x=>x.id===dlgId);if(!t)return;
     const p={};for(const el of $('#dbody').querySelectorAll('[data-f]'))p[el.dataset.f]=el.value.trim();
     if(!p.titulo){$('#dmsg').textContent='El título no puede quedar vacío.';return}
-    const cur={area:t.area,nombre:t.nombre||'',titulo:t.titulo||'',descripcion:t.descripcion||'',objetivo:t.objetivo||'',urgencia:t.urgencia||'Media',fecha:t.fecha||'',links:t.links||'',prueba:t.prueba||'',aprueba:t.aprueba||''};
+    const cur={tipo:t.tipo||'',area:t.area,nombre:t.nombre||'',titulo:t.titulo||'',descripcion:t.descripcion||'',objetivo:t.objetivo||'',urgencia:t.urgencia||'Media',fecha:t.fecha||'',links:t.links||'',prueba:t.prueba||'',aprueba:t.aprueba||''};
     for(const k of Object.keys(p))if(p[k]===(cur[k]??''))delete p[k];
     if(!Object.keys(p).length){dlgEditInfo=false;openTicket(t.id,true);return}
     $('#dmsg').textContent='Guardando…';
@@ -598,13 +600,13 @@ $('#dbody').addEventListener('click',async e=>{
 });
 
 // ---------- writes
-const COLS={area:'area',nombre:'solicitante_nombre',titulo:'titulo',descripcion:'descripcion',objetivo:'objetivo',urgencia:'urgencia',fecha:'fecha_necesaria',links:'links',prueba:'prueba',aprueba:'aprueba',estado:'estado',prioridad:'prioridad',orden:'orden',responsable:'responsable',horas:'horas',compromiso:'compromiso',avisado:'avisado',bloqueo:'bloqueo',proximo:'proximo',msj:'mensaje_solicitante'};
+const COLS={tipo:'tipo',area:'area',nombre:'solicitante_nombre',titulo:'titulo',descripcion:'descripcion',objetivo:'objetivo',urgencia:'urgencia',fecha:'fecha_necesaria',links:'links',prueba:'prueba',aprueba:'aprueba',estado:'estado',prioridad:'prioridad',orden:'orden',responsable:'responsable',horas:'horas',compromiso:'compromiso',avisado:'avisado',bloqueo:'bloqueo',proximo:'proximo',msj:'mensaje_solicitante'};
 async function save(t,patch,nota){
   if(saving[t.id])await saving[t.id];
   let done;saving[t.id]=new Promise(r=>done=r);
   try{
     const upd={ultimo_autor:yo()};
-    for(const [k,v] of Object.entries(patch))if(COLS[k])upd[COLS[k]]=k==='orden'?(parseInt(v,10)>0?parseInt(v,10):null):((k==='compromiso'||k==='fecha'||k==='links')&&!v)?null:v;
+    for(const [k,v] of Object.entries(patch))if(COLS[k])upd[COLS[k]]=k==='orden'?(parseInt(v,10)>0?parseInt(v,10):null):((k==='compromiso'||k==='fecha'||k==='links'||k==='tipo')&&!v)?null:v;
     const {error}=await sb.from('tickets').update(upd).eq('id',t.id);
     if(error)throw error;
     if(nota){const r=await sb.from('ticket_notas').insert({ticket_id:t.id,tipo:'interna',texto:nota,autor_nombre:yo()});if(r.error)throw r.error}
@@ -635,6 +637,12 @@ const f=$('#f');
 f.addEventListener('input',e=>{const l=e.target.closest('label.miss');if(l&&e.target.value.trim())l.classList.remove('miss')});
 f.addEventListener('change',e=>{const l=e.target.closest('label.miss');if(l&&e.target.value.trim())l.classList.remove('miss')});
 document.querySelector('#f [name=area]').addEventListener('change',()=>renderMine(all()));
+// Tipo de pedido: una "Tarea" solo pide descripción y adjuntos; un "Agregado/Mejora al sistema" pide todo.
+function aplicarTipo(){const tarea=f.tipo.value==='Tarea';
+  for(const el of f.querySelectorAll('[data-mejora]')){el.hidden=tarea;el.classList.remove('miss');
+    for(const l of el.querySelectorAll('label.miss'))l.classList.remove('miss');
+    for(const x of el.querySelectorAll('input,select,textarea')){if(x.required)x.dataset.req='1';x.required=!tarea&&x.dataset.req==='1'}}}
+f.tipo.addEventListener('change',aplicarTipo);
 f.addEventListener('submit',async e=>{
   e.preventDefault();
   const v=Object.fromEntries(new FormData(f));for(const k in v)v[k]=String(v[k]).trim();
@@ -645,10 +653,10 @@ f.addEventListener('submit',async e=>{
   if(!sb){$('#fmsg').textContent='No hay conexión con la base de datos. Probá de nuevo en un momento.';return}
   $('#send').disabled=true;$('#fmsg').textContent='Enviando…';
   try{
-    const {data,error}=await sb.from('tickets').insert({origen:'formulario',area:v.area,solicitante_nombre:v.nombre,titulo:v.titulo,tipo:null,sistema:null,descripcion:v.descripcion,objetivo:v.objetivo,urgencia:v.urgencia,fecha_necesaria:v.fecha||null,links:v.links||null,prueba:v.prueba,aprueba:v.aprueba,ultimo_autor:v.nombre}).select('id,codigo').single();
+    const {data,error}=await sb.from('tickets').insert({origen:'formulario',area:v.area,solicitante_nombre:v.nombre,titulo:v.tipo==='Tarea'?(v.descripcion.split('\n')[0].slice(0,80)+(v.descripcion.split('\n')[0].length>80?'…':'')):v.titulo,tipo:v.tipo,sistema:null,descripcion:v.descripcion,objetivo:v.tipo==='Tarea'?null:v.objetivo,urgencia:v.tipo==='Tarea'?'Media':v.urgencia,fecha_necesaria:v.tipo==='Tarea'?null:(v.fecha||null),links:v.links||null,prueba:v.tipo==='Tarea'?null:v.prueba,aprueba:v.tipo==='Tarea'?null:v.aprueba,ultimo_autor:v.nombre}).select('id,codigo').single();
     if(error)throw error;
     misIds.push(data.id);LS('ipe-mis-pedidos',JSON.stringify(misIds));
-    const keep={area:v.area,nombre:v.nombre};f.reset();f.area.value=keep.area;f.nombre.value=keep.nombre;
+    const keep={area:v.area,nombre:v.nombre};f.reset();f.area.value=keep.area;f.nombre.value=keep.nombre;aplicarTipo();
     $('#fmsg').textContent=`Pedido ${data.codigo} enviado. Lo vas a ver abajo con su estado.`;await reload();
   }catch(err){console.error(err);$('#fmsg').textContent='No se pudo enviar: '+(err.message||err)}
   finally{$('#send').disabled=false}
